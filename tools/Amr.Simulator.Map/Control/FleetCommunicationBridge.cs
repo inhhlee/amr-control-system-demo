@@ -1,4 +1,4 @@
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Communication.Monitoring;
 using Amr.Communication.Mqtt;
 using Amr.Core;
@@ -19,6 +19,6 @@ internal sealed class FleetCommunicationBridge(AmrDomainManager domain)
         }, observation.Heartbeat.Monitoring, observation.Heartbeat.LastReceivedAtUtc,
         observation.ObservedAtUtc, observation.FailureReason));
 
-    public bool Receive(Guid sessionId, TelemetryMessage message) => domain.ReceiveTelemetry(new(sessionId,
-        message.Id, message.Position.X, message.Position.Y, message.Speed, Enum.Parse<AmrState>(message.State), message.ReceivedAtUtc));
+    public bool Receive(Guid sessionId, TelemetryMessage message, DateTimeOffset receivedAtUtc) => domain.ReceiveTelemetry(new(sessionId,
+        message.Id, message.Position.X, message.Position.Y, message.Speed, Enum.Parse<AmrState>(message.State), receivedAtUtc));
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Amr.Communication.ConsoleApp.Logging;
+using Amr.Communication.Models;
 using Amr.Communication.Mqtt;
 using MQTTnet;
 
@@ -30,8 +31,9 @@ internal static class HeartbeatConsoleRunner
                 if (message.AmrId == delayAmr && delayMs > 0) await Task.Delay(delayMs, token);
                 token.ThrowIfCancellationRequested();
             }, entry => {
-                output.WriteLine($"{DateTimeOffset.UtcNow:O} {entry.Name} {JsonSerializer.Serialize(entry.Value)}");
-                log?.Event("ControlSessionEvent", properties: [("Name", entry.Name), ("Value", entry.Value)]);
+                var value = entry.Value is ReceivedMessage received ? ReceivedMessageView.From(received) : entry.Value;
+                output.WriteLine($"{DateTimeOffset.UtcNow:O} {entry.Name} {JsonSerializer.Serialize(value)}");
+                log?.Event("ControlSessionEvent", properties: [("Name", entry.Name), ("Value", value)]);
             }, client: clientFactory(), showPayload: showPayload);
             await session.StartAsync(cancellation);
             output.WriteLine("WaitingForShutdown: Ctrl+C로 정상 종료합니다.");

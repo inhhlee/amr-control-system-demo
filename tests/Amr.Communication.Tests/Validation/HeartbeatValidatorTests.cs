@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Amr.Contracts.Messages;
 using Amr.Communication.Validation;
 using Xunit;
 
@@ -20,11 +21,11 @@ public sealed class HeartbeatValidatorTests
         var result = Validate(ValidJson);
         Assert.True(result.IsValid);
         Assert.Null(result.Error);
-        var message = Assert.IsType<Amr.Communication.Models.HeartbeatMessage>(result.Message);
+        var message = Assert.IsType<HeartbeatMessage>(result.Message);
         Assert.Equal("AMR_001", message.Id);
         Assert.Equal(1791195767000, message.Timestamp);
         Assert.Equal("OK", message.Status);
-        Assert.Equal(ReceivedAt, message.ReceivedAtUtc);
+        Assert.Equal(ReceivedAt, result.ReceivedAtUtc);
     }
 
     [Fact]
@@ -92,7 +93,7 @@ public sealed class HeartbeatValidatorTests
         var result = Validate(json);
         Assert.True(result.IsValid);
         Assert.Equal(timestamp, result.Message!.Timestamp);
-        Assert.Equal(ReceivedAt, result.Message.ReceivedAtUtc);
+        Assert.Equal(ReceivedAt, result.ReceivedAtUtc);
     }
 
     [Theory]

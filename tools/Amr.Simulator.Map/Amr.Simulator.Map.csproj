@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Amr.Simulator/Amr.Simulator.csproj" />
     <ProjectReference Include="../../src/Amr.Core/Amr.Core.csproj" />
+    <ProjectReference Include="../../src/Amr.Contracts/Amr.Contracts.csproj" />
     <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

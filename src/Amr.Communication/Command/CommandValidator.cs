@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using Amr.Communication.Validation;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 
 namespace Amr.Communication.Command;
 
@@ -26,7 +28,7 @@ public sealed class CommandValidator
         {
             return CommandValidationResult.Failure(new(ValidationErrorCode.InvalidTopic, "$topic", "Topic must contain valid Unicode."));
         }
-        return MessageValidation.Validate(topic, payload, "command", ValidateObject, CommandValidationResult.Failure);
+        return MessageValidation.Validate(topic, payload, MqttTopics.CommandKind, ValidateObject, CommandValidationResult.Failure);
     }
 
     private static CommandValidationResult ValidateObject(JsonElement root, string topicId)

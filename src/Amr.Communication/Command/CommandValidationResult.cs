@@ -1,4 +1,5 @@
 using Amr.Communication.Validation;
+using Amr.Contracts.Messages;
 
 namespace Amr.Communication.Command;
 

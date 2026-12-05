@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using Amr.Contracts.Messages;
 using Amr.Communication.Command;
 using Amr.Communication.ConsoleApp.Logging;
 using Amr.Communication.Mqtt;
@@ -84,7 +86,7 @@ internal static class TrialConsoleRunner
                 events.Command("CommandRequested", "발행요청", command, "요청 작성");
                 try
                 {
-                    await session.PublishCommandAsync(command.ToPayload(), lifetime.Token);
+                    await session.PublishCommandAsync(JsonSerializer.SerializeToUtf8Bytes(command), lifetime.Token);
                     events.Command("CommandPublished", "명령발행", command, "· MQTT 발행 반환, AMR 수행 미확인");
                 }
                 catch (CommandPublishException e) { events.Command("CommandPublishFailed", "발행실패", command, $"Reason={e.Reason} · 자동 재전송 없음, 전달 여부 불명일 수 있음", LogEventLevel.Error); }

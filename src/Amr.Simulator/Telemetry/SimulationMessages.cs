@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using Amr.Communication.Validation;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 using Amr.Simulator.Simulation;
 
 namespace Amr.Simulator.Telemetry;
@@ -13,13 +15,13 @@ public static class SimulationMessages
     public static SimulationPublication Create(SimulationSnapshot snapshot, bool heartbeat, long timestamp)
     {
         string kind = heartbeat ? "Heartbeat" : "Telemetry";
-        string topic = $"amr/{snapshot.Id}/{kind.ToLowerInvariant()}";
+        string topic = heartbeat ? MqttTopics.Heartbeat(snapshot.Id) : MqttTopics.Telemetry(snapshot.Id);
         if (new UTF8Encoding(false, true).GetByteCount(topic) > ushort.MaxValue)
             throw new ArgumentException("MQTT topic exceeds UTF-8 length limit.");
         byte[] payload = heartbeat
-            ? JsonSerializer.SerializeToUtf8Bytes(new { id = snapshot.Id, ts = timestamp, status = "OK" })
-            : JsonSerializer.SerializeToUtf8Bytes(new { id = snapshot.Id, ts = timestamp,
-                pos = new { x = snapshot.X, y = snapshot.Y }, sp = snapshot.Speed, state = snapshot.State });
+            ? JsonSerializer.SerializeToUtf8Bytes(new HeartbeatMessage(snapshot.Id, timestamp, "OK"))
+            : JsonSerializer.SerializeToUtf8Bytes(new TelemetryMessage(snapshot.Id, timestamp,
+                new(snapshot.X, snapshot.Y), snapshot.Speed, snapshot.State));
         var bytes = new ReadOnlySequence<byte>(payload);
         bool valid = heartbeat
             ? new HeartbeatValidator().Validate(topic, bytes, DateTimeOffset.UtcNow).IsValid

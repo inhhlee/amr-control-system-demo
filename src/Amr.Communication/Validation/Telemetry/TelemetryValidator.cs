@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 
 namespace Amr.Communication.Validation;
 
@@ -12,11 +13,11 @@ public sealed class TelemetryValidator
     private static readonly string[] RequiredFields = ["id", "ts", "pos", "sp", "state"];
     private static readonly string[] PositionFields = ["x", "y"];
 
-    /// <summary>전체 원본 바이트를 검사하고 전달받은 수신 시각을 정상 모델에 보존한다.</summary>
+    /// <summary>전체 원본 바이트를 검사하고 성공 결과에 수신 시각을 보존한다.</summary>
     /// <remarks>MQTT 구독·로깅·수신자 호출은 수행하지 않는다. 오류 뒤에도 같은 검사기를 사용할 수 있다.</remarks>
     public TelemetryValidationResult Validate(
         string? topic, ReadOnlySequence<byte> payload, DateTimeOffset receivedAtUtc) =>
-        MessageValidation.Validate(topic, payload, "telemetry",
+        MessageValidation.Validate(topic, payload, MqttTopics.TelemetryKind,
             (root, topicId) => ValidateObject(root, topicId, receivedAtUtc), TelemetryValidationResult.Failure);
 
     private static TelemetryValidationResult ValidateObject(JsonElement root, string topicId, DateTimeOffset receivedAtUtc)
@@ -61,6 +62,6 @@ public sealed class TelemetryValidator
         }
 
         return TelemetryValidationResult.Success(new TelemetryMessage(
-            id, timestamp, new TelemetryPosition(x, y), speed, state, receivedAtUtc));
+            id, timestamp, new TelemetryPosition(x, y), speed, state), receivedAtUtc);
     }
 }

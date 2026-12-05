@@ -33,6 +33,7 @@ GUI·trial·Seq 개선과 역할별 파일 이동은 [별도 커밋으로 구분
 
 | 프로젝트 | 역할·필요한 이유 | 현재 담당 기능 | 대표 파일·상세 안내 |
 | --- | --- | --- | --- |
+| [Amr.Contracts](src/Amr.Contracts/) | 관제와 시뮬레이터가 같은 MQTT 규격을 사용 | Command·Telemetry·Heartbeat·Alarm·ACK JSON 형식, 장비별 토픽·구독 필터 | [Messages](src/Amr.Contracts/Messages/) · [MqttTopics.cs](src/Amr.Contracts/Topics/MqttTopics.cs) |
 | [Amr.Communication](src/Amr.Communication/) | AMR과 관제 사이의 공통 통신 기능 제공 | MQTT 접속·송수신·메시지 검사·장비별 수신 처리·생존 확인·재접속 | [ReconnectingCommunicationSession.cs](src/Amr.Communication/Mqtt/Sessions/ReconnectingCommunicationSession.cs) · [내부 폴더](src/README.md#communication) |
 | [Amr.Communication.Console](src/Amr.Communication.Console/) | 화면 없이 통신 동작을 시험·관찰 | trial 명령 입력, 핵심 이벤트 표시, 상세 로그의 Seq 전송 | [TrialConsoleRunner.cs](src/Amr.Communication.Console/Trial/TrialConsoleRunner.cs) · [내부 파일](src/README.md#console) |
 | [Amr.Simulator](src/Amr.Simulator/) | 실제 AMR 대신 시험 데이터와 명령 응답 생성 | 설정 읽기·좌표 이동·상태/생존 신호 송신, 명령 모드의 MOVE/STOP·최종 응답, 격자 이동 계산 | [SimulatorApplication.cs](src/Amr.Simulator/Execution/SimulatorApplication.cs) · [내부 폴더](src/README.md#simulator) |
@@ -480,7 +481,7 @@ MQTT 파일은 `Mqtt/Connection`(접속·설정)과 `Mqtt/Subscriptions`(구독�
 
 [MessageSubscription](src/Amr.Communication/Mqtt/Subscriptions/MessageSubscription.cs)은 한 MQTT Client에 한 번 연결한다. `amr/+/heartbeat`, `amr/+/telemetry`, `amr/+/alarm`, `amr/+/ack` 네 필터의 QoS 0 승인을 모두 확인한 뒤 전달을 시작한다. 기존 HeartbeatSubscription API는 유지하지만 현재 콘솔에서는 함께 연결하지 않는다.
 
-전체 원본 바이트를 기존 Validator에 전달한다. 정상 결과는 [ReceivedMessage](src/Amr.Communication/Models/ReceivedMessage.cs)의 `AmrId`(Topic 대상), `Kind`, `Model`(유형별 기존 모델), `ReceivedAtUtc`로 전달한다. id 없는 ACK는 대상 AmrId만 Topic에서 얻고 `AckMessage.Id == null`과 FAILURE·선택 reason을 그대로 보존한다.
+전체 원본 바이트를 Validator에 전달한다. 정상 결과는 [ReceivedMessage](src/Amr.Communication/Models/ReceivedMessage.cs)의 `AmrId`(토픽 대상), `Kind`, `Model`([공통 메시지 DTO](src/Amr.Contracts/Messages/)), `ReceivedAtUtc`(관제의 UTC 수신 시각)로 전달한다. id 없는 ACK는 대상 AmrId만 Topic에서 얻고 `AckMessage.Id == null`과 FAILURE·선택 reason을 그대로 보존한다.
 
 호출 순서는 **접속 → SubscribeAsync → 시험 발행 → StopAsync → 연결 해제·Client Dispose**다. 구독 실패·취소 때도 StopAsync로 시도한 네 필터와 이벤트를 정리한다. 수명주기를 동시에 호출하거나 객체를 재사용하지 않는다. 콜백은 짧은 동기 함수로 작성하고 async void·수명주기 재호출을 피한다. 느린 콜백의 다른 AMR 영향은 이번 범위에서 격리하지 않는다.
 
@@ -516,9 +517,9 @@ pwsh -NoProfile -File tests/manual/COM01-B/Verify-Mqtt.ps1 -RunId <새-실행ID>
 
 [TelemetryValidator](src/Amr.Communication/Validation/Telemetry/TelemetryValidator.cs)는 `amr/{amrId}/telemetry`와 전체 Payload, 수신 UTC 시각을 입력받는다. [공통 검사](src/Amr.Communication/Validation/Common/MessageValidation.cs)는 Heartbeat와 같은 크기 → Topic → strict UTF-8 → JSON object → 필드 경계를 적용한다. 제한은 65,536 bytes·깊이 16이며 첫 실패 한 건을 Code·Field·원문 없는 Reason으로 반환한다. 기존 Heartbeat 공개 API와 오류 순서·메시지는 유지했다.
 
-검사 코드는 `Validation/Common`(공통 검사·오류), `Validation/Heartbeat`, `Validation/Telemetry`, `Validation/Alarm`, `Validation/Ack`(유형별 검사기·결과)으로 묶는다. namespace는 모두 `Amr.Communication.Validation`을 유지하고 수신 모델은 `Models`에 둔다. [폴더 정리 검증결과](evidence/COM-04/20261019-validation-layout-01/README.md)에서 ACK 추가 전 이동 당시 내용 동일성과 빌드·회귀 시험을 확인한다.
+검사 코드는 `Validation/Common`(공통 검사·오류), `Validation/Heartbeat`, `Validation/Telemetry`, `Validation/Alarm`, `Validation/Ack`(유형별 검사기·결과)으로 묶는다. 검사기의 네임스페이스는 `Amr.Communication.Validation`이고, MQTT 메시지의 네임스페이스는 `Amr.Contracts.Messages`다. [폴더 정리 검증결과](evidence/COM-04/20261019-validation-layout-01/README.md)에서 ACK 추가 전 이동 당시 내용 동일성과 빌드·회귀 시험을 확인한다.
 
-필수 필드는 `id, ts, pos{x,y}, sp, state`다. `pos`는 x/y만 허용하고 두 값은 유한 double이며 음수 좌표도 허용한다. 속도 sp는 유한 double·0 이상, state는 `IDLE/BUSY/STOPPED/FAULT`다. ts는 signed Int64 정수 표기만 허용하고 원래 값을 보존한다. 개발 단위는 위치 m·속도 m/s다. 정상 [TelemetryMessage](src/Amr.Communication/Models/TelemetryMessage.cs)는 검사한 필드와 전달받은 수신 시각을 보존한다.
+필수 필드는 `id, ts, pos{x,y}, sp, state`다. `pos`는 x/y만 허용하고 두 값은 유한 double이며 음수 좌표도 허용한다. 속도 sp는 유한 double·0 이상, state는 `IDLE/BUSY/STOPPED/FAULT`다. ts는 signed Int64 정수 표기만 허용하고 원래 값을 보존한다. 개발 단위는 위치 m·속도 m/s다. [TelemetryMessage](src/Amr.Contracts/Messages/TelemetryMessage.cs)의 `Timestamp`에는 장비가 보낸 `ts`가 들어가고, 검사 결과의 `ReceivedAtUtc`에는 관제가 받은 시각이 들어간다.
 
 라이브러리를 참조한 C# 코드에서 MQTT 없이 직접 호출하는 예다.
 
@@ -526,10 +527,11 @@ pwsh -NoProfile -File tests/manual/COM01-B/Verify-Mqtt.ps1 -RunId <새-실행ID>
 using System.Buffers;
 using System.Text;
 using Amr.Communication.Validation;
+using Amr.Contracts.Topics;
 
 var validator = new TelemetryValidator();
 const string json = """{"id":"AMR_001","ts":1791195767000,"pos":{"x":1.2,"y":-3.4},"sp":0.5,"state":"IDLE"}""";
-var result = validator.Validate("amr/AMR_001/telemetry",
+var result = validator.Validate(MqttTopics.Telemetry("AMR_001"),
     new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(json)), DateTimeOffset.UtcNow);
 // result.IsValid == true, result.Message에 정상 모델, result.Error == null.
 ```
@@ -560,7 +562,7 @@ var result = validator.Validate("amr/AMR_001/alarm",
 
 `message` 키를 생략하면 정상 모델의 Message는 null이다. 키가 있는 상태에서 null을 넣으면 `InvalidType / $.message`, 공백 문자열이면 `InvalidValue / $.message`로 거부한다. [Alarm 시험](tests/Amr.Communication.Tests/Validation/AlarmValidatorTests.cs) 117건과 Alarm까지 확장한 [공통 회귀 시험](tests/Amr.Communication.Tests/Validation/MessageValidationRegressionTests.cs)을 포함해 전체 357건을 통과했다. [실행 근거](evidence/COM-04/20261019-alarm-01/README.md)에 환경·소스 해시·입력/예상·실제 결과를 연결했다.
 
-정상 [AlarmMessage](src/Amr.Communication/Models/AlarmMessage.cs)는 알람 정보를 보존한다. 실제 AMR 주행 상태 변경·알람 업무 처리·큐 적재·MQTT 구독은 수행하지 않는다. 후속 ACK 결과는 아래 안내를 따른다.
+정상 [AlarmMessage](src/Amr.Contracts/Messages/AlarmMessage.cs)는 알람 정보를 보존한다. 실제 AMR 주행 상태 변경·알람 업무 처리·큐 적재·MQTT 구독은 수행하지 않는다. 후속 ACK 결과는 아래 안내를 따른다.
 
 <a id="ack-validation"></a>
 
@@ -583,7 +585,7 @@ var result = validator.Validate("amr/AMR_001/ack",
 // result.Message.Result == "FAILURE", Id == null, Reason == " 이동 불가 ".
 ```
 
-`IsValid`는 수신 계약에 맞는다는 뜻이다. 유효한 FAILURE도 정상 [AckMessage](src/Amr.Communication/Models/AckMessage.cs)로 반환하며 SUCCESS로 바꾸거나 폐기하지 않는다. `cmdId`는 모델의 `CommandId`로, 선택 필드의 생략과 유효한 문자열의 공백·Unicode는 그대로 보존한다. 생략한 id를 Topic ID로 채우지 않는다. 실제 명령 대조·업무 결과 판단·재시도는 Core 및 후속 과제의 책임이다.
+`IsValid`는 수신 계약에 맞는다는 뜻이다. 유효한 FAILURE도 정상 [AckMessage](src/Amr.Contracts/Messages/AckMessage.cs)로 반환하며 SUCCESS로 바꾸거나 폐기하지 않는다. `cmdId`는 모델의 `CommandId`로, 선택 필드의 생략과 유효한 문자열의 공백·Unicode는 그대로 보존한다. 생략한 id를 Topic ID로 채우지 않는다. 실제 명령 대조·업무 결과 판단·재시도는 Core 및 후속 과제의 책임이다.
 
 [ACK 시험](tests/Amr.Communication.Tests/Validation/AckValidatorTests.cs) 106건과 네 유형의 [공통 오류 회귀](tests/Amr.Communication.Tests/Validation/MessageValidationRegressionTests.cs)를 포함한 전체 463건을 통과했다. [실행 근거](evidence/COM-04/20261019-ack-01/README.md)에 입력·예상·실제·환경·코드 해시를 연결했다. 다음 단계는 이번 변경 리뷰와 요청된 커밋·PR 절차다. 실제 MQTT·큐·Core·GUI 시험은 이번 결과에 포함하지 않는다.
 
@@ -593,7 +595,7 @@ var result = validator.Validate("amr/AMR_001/ack",
 
 현재 콘솔은 `amr/+/heartbeat`의 구독 승인 후 전체 Payload를 `HeartbeatValidator`에 넘긴다. 크기(최대 65,536 bytes) → Topic → strict UTF-8 → JSON(object, 깊이 최대 16) → 필드 계약 순으로 검사하며, 처음 발견한 실패 한 건을 반환한다. `id`, `ts`, `status`만 허용하고 누락·추가·중복·잘못된 자료형을 거부한다. `ts`는 signed Int64 정수 표기만 허용하며 단위 추측·날짜 변환 없이 보존한다. `status`는 `OK`만 허용하며 Online/Offline 판정은 하지 않는다.
 
-성공 시 [HeartbeatMessage](src/Amr.Communication/Models/HeartbeatMessage.cs)에 ID·ts·status·MQTT 콜백의 UTC 수신 시각을 담아 시험용 수신자에 한 번 전달한다. 이 수신자는 콘솔 출력으로 실제 Core를 대신한다. 실패 시 `Rejected Code=... Field=... Reason=...`만 기록하고 정상 수신자는 호출하지 않는다. 수신자 자체의 예외는 별도 `HeartbeatReceiverError`로 기록하며 재전달하지 않고 다음 입력을 처리한다. 로그 콜백 자체의 장애 복구는 이번 검증 범위가 아니다.
+성공 시 [HeartbeatMessage](src/Amr.Contracts/Messages/HeartbeatMessage.cs)에 ID·ts·status를 담아 MQTT 콜백의 UTC 수신 시각과 함께 시험용 수신자에 한 번 전달한다. 이 수신자는 콘솔 출력으로 실제 Core를 대신한다. 실패 시 `Rejected Code=... Field=... Reason=...`만 기록하고 정상 수신자는 호출하지 않는다. 수신자 자체의 예외는 별도 `HeartbeatReceiverError`로 기록하며 재전달하지 않고 다음 입력을 처리한다. 로그 콜백 자체의 장애 복구는 이번 검증 범위가 아니다.
 
 `HeartbeatDiagnostic`는 진단용 정보다. 기본 원문은 숨기며 `--show-payload`를 켰을 때도 **정상 시험 입력만** 앞 256바이트를 보여 준다. 거부 입력은 항상 원문을 숨긴다. 검사기는 이 미리보기를 사용하지 않는다. 미리보기 끝의 UTF-8 문자가 잘려 대체문자로 보이더라도 전체 원본 바이트로 내린 검사 결과와는 별개다.
 

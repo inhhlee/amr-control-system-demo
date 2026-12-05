@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 
 namespace Amr.Communication.Validation;
 
@@ -12,11 +13,11 @@ public sealed class AlarmValidator
     private static readonly string[] AllowedFields = ["id", "ts", "code", "level", "alarmState", "message"];
     private static readonly string[] RequiredFields = ["id", "ts", "code", "level", "alarmState"];
 
-    /// <summary>전체 원본 바이트를 검사하고 문자열·Int64 시각·수신 시각을 정상 모델에 보존한다.</summary>
+    /// <summary>원본 문자열과 송신 시각을 보존하고 성공 결과에 수신 시각을 함께 반환한다.</summary>
     /// <remarks>MQTT 구독·로깅·큐 적재·AMR 상태 변경은 수행하지 않는다. 오류 뒤에도 같은 검사기를 사용할 수 있다.</remarks>
     public AlarmValidationResult Validate(
         string? topic, ReadOnlySequence<byte> payload, DateTimeOffset receivedAtUtc) =>
-        MessageValidation.Validate(topic, payload, "alarm",
+        MessageValidation.Validate(topic, payload, MqttTopics.AlarmKind,
             (root, topicId) => ValidateObject(root, topicId, receivedAtUtc), AlarmValidationResult.Failure);
 
     private static AlarmValidationResult ValidateObject(JsonElement root, string topicId, DateTimeOffset receivedAtUtc)
@@ -66,6 +67,6 @@ public sealed class AlarmValidator
         }
 
         return AlarmValidationResult.Success(new AlarmMessage(
-            id, timestamp, code, level, alarmState, message, receivedAtUtc));
+            id, timestamp, code, level, alarmState, message), receivedAtUtc);
     }
 }

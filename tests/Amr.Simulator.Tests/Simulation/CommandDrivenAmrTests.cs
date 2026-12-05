@@ -1,4 +1,4 @@
-using Amr.Communication.Command;
+using Amr.Contracts.Messages;
 using Amr.Simulator.Configuration;
 using Amr.Simulator.Simulation;
 using Xunit;

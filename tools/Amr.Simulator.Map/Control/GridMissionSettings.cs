@@ -2,6 +2,7 @@ using Amr.Simulator.Navigation;
 using System.Text;
 using System.Text.Json;
 using Amr.Communication.Mqtt;
+using Amr.Contracts.Topics;
 using Amr.Simulator.Telemetry;
 
 namespace Amr.Simulator.Map.Control;
@@ -27,7 +28,7 @@ public sealed record GridMissionSettings(string AmrId, GridCell Start, IReadOnly
         if (idValue.ValueKind != JsonValueKind.String) throw new ArgumentException("amrId는 문자열이어야 합니다.");
         string id = idValue.GetString()!;
         if (string.IsNullOrWhiteSpace(id) || id.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '/' or '+' or '#') ||
-            Encoding.UTF8.GetByteCount($"amr/{id}/telemetry") > ushort.MaxValue)
+            Encoding.UTF8.GetByteCount(MqttTopics.Telemetry(id)) > ushort.MaxValue)
             throw new ArgumentException("amrId가 MQTT 식별 기준에 맞지 않습니다.");
         var start = Cell(root.GetProperty("start"));
         var list = root.GetProperty("waypoints");

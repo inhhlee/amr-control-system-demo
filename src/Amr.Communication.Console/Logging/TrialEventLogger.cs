@@ -1,5 +1,6 @@
 using System.Globalization;
-using Amr.Communication.Command;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 using Amr.Communication.Models;
 using Amr.Communication.Mqtt;
 using Amr.Communication.Validation;
@@ -119,11 +120,10 @@ internal sealed class TrialEventLogger : IDisposable
 
     private void Receive(ReceivedMessage message)
     {
-        string topic = $"amr/{message.AmrId}/{message.Kind}";
         switch (message.Model)
         {
             case TelemetryMessage telemetry:
-                var properties = new (string, object?)[] { ("AmrId", message.AmrId), ("Kind", message.Kind), ("Topic", topic),
+                var properties = new (string, object?)[] { ("AmrId", message.AmrId), ("Kind", message.Kind), ("Topic", MqttTopics.Telemetry(message.AmrId)),
                     ("X", telemetry.Position.X), ("Y", telemetry.Position.Y), ("Speed", telemetry.Speed), ("State", telemetry.State),
                     ("DeviceTimestamp", telemetry.Timestamp), ("ReceivedAtUtc", message.ReceivedAtUtc) };
                 const string template = "AMR={AmrId:l} 종류=telemetry 위치=({X},{Y}) 속도={Speed} 상태={State:l} ts={DeviceTimestamp}";
@@ -134,17 +134,17 @@ internal sealed class TrialEventLogger : IDisposable
                 _states[message.AmrId] = telemetry.State; break;
             case HeartbeatMessage heartbeat:
                 Write(LogEventLevel.Debug, "HeartbeatReceived", "수신상세", "AMR={AmrId:l} 종류=heartbeat status={HeartbeatStatus:l} ts={DeviceTimestamp}",
-                    ("AmrId", message.AmrId), ("Kind", message.Kind), ("Topic", topic), ("HeartbeatStatus", heartbeat.Status),
+                    ("AmrId", message.AmrId), ("Kind", message.Kind), ("Topic", MqttTopics.Heartbeat(message.AmrId)), ("HeartbeatStatus", heartbeat.Status),
                     ("DeviceTimestamp", heartbeat.Timestamp), ("ReceivedAtUtc", message.ReceivedAtUtc)); break;
             case AckMessage ack:
                 Write(ack.Result == "FAILURE" ? LogEventLevel.Warning : LogEventLevel.Information, "AckReceived", "수신·검사통과",
                     "AMR={AmrId:l} 종류=ack cmdId={CommandId:l} result={Result:l} reason={Reason:l} ts={DeviceTimestamp} (응답 수신값)",
-                    ("AmrId", message.AmrId), ("Kind", message.Kind), ("Topic", topic), ("CommandId", ack.CommandId), ("Result", ack.Result),
+                    ("AmrId", message.AmrId), ("Kind", message.Kind), ("Topic", MqttTopics.Ack(message.AmrId)), ("CommandId", ack.CommandId), ("Result", ack.Result),
                     ("AckAmrId", ack.Id), ("Reason", ack.Reason), ("DeviceTimestamp", ack.Timestamp), ("ReceivedAtUtc", message.ReceivedAtUtc)); break;
             case AlarmMessage alarm:
                 Write(alarm.AlarmState == "CLEARED" ? LogEventLevel.Information : alarm.Level is "ERR" or "FATAL" ? LogEventLevel.Error : alarm.Level == "WARN" ? LogEventLevel.Warning : LogEventLevel.Information,
                     "AlarmReceived", "수신·검사통과", "AMR={AmrId:l} 종류=alarm code={Code:l} level={AlarmLevel:l} alarmState={AlarmState:l}",
-                    ("AmrId", message.AmrId), ("Kind", message.Kind), ("Topic", topic), ("Code", alarm.Code),
+                    ("AmrId", message.AmrId), ("Kind", message.Kind), ("Topic", MqttTopics.Alarm(message.AmrId)), ("Code", alarm.Code),
                     ("AlarmLevel", alarm.Level), ("AlarmState", alarm.AlarmState), ("DeviceTimestamp", alarm.Timestamp), ("ReceivedAtUtc", message.ReceivedAtUtc)); break;
         }
     }

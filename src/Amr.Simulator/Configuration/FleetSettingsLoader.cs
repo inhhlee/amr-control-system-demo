@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
 using Amr.Communication.Validation;
+using Amr.Contracts.Topics;
 
 namespace Amr.Simulator.Configuration;
 
@@ -64,7 +65,7 @@ public static class FleetSettingsLoader
                     ["level"] = level, ["alarmState"] = "ACTIVE"
                 };
                 if (fault.TryGetProperty("message", out var message)) payload["message"] = message;
-                var validated = new AlarmValidator().Validate($"amr/{settings.AmrId}/alarm",
+                var validated = new AlarmValidator().Validate(MqttTopics.Alarm(settings.AmrId),
                     new ReadOnlySequence<byte>(JsonSerializer.SerializeToUtf8Bytes(payload)), DateTimeOffset.UnixEpoch);
                 if (!validated.IsValid)
                     throw new ConfigurationException(faultPath + validated.Error!.Field[1..], validated.Error.Reason);

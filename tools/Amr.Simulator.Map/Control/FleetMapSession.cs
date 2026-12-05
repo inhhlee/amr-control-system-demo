@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Amr.Communication.Models;
 using Amr.Communication.Mqtt;
+using Amr.Contracts.Messages;
 using Amr.Core;
 using Amr.Simulator.Navigation;
 using Amr.Simulator.Telemetry;
@@ -41,7 +42,8 @@ public sealed class FleetMapSession : IAsyncDisposable
         // 각 Client는 서로 다른 MQTT ClientId를 소유한다. A1 송신 설정 객체를 공유하면 Broker가 수신 연결을 교체한다.
         var receiverSettings = settings.Missions[0].Mqtt!.Connection;
         _receiver = new(new MqttConnectionSettings(receiverSettings.Host, receiverSettings.Port, (int)receiverSettings.ConnectTimeout.TotalSeconds), _vehicles.Keys.ToArray(), ReceiveAsync,
-            entry => Record("Communication", entry));
+            entry => Record("Communication", entry.Value is ReceivedMessage received
+                ? entry with { Value = ReceivedMessageView.From(received) } : entry));
         _domain.BeginSession(_receiver.SessionId);
         _receiver.ObservationChanged += Observe;
         foreach (var vehicle in _vehicles.Values)
@@ -130,15 +132,15 @@ public sealed class FleetMapSession : IAsyncDisposable
         }
         lock (_gate)
         {
-            if (message.Model is TelemetryMessage pointData && !_bridge.Receive(_receiver.SessionId, pointData)) return;
-            if (vehicle.Received.Apply(message.Model))
+            if (message.Model is TelemetryMessage pointData && !_bridge.Receive(_receiver.SessionId, pointData, message.ReceivedAtUtc)) return;
+            if (vehicle.Received.Apply(message.Model, message.ReceivedAtUtc))
             {
                 if (message.Model is TelemetryMessage point && GridMapCoordinates.ReceivedCell(point, vehicle.Settings.Map.GetLength(0), vehicle.Settings.Map.GetLength(1)) is { } cell
                     && (vehicle.Trail.Count == 0 || vehicle.Trail[^1] != cell)) vehicle.Trail.Add(cell);
                 CheckFinal(vehicle);
             }
         }
-        Record("Delivered", new { message.AmrId, message.Kind, message.Model });
+        Record("Delivered", new { message.AmrId, message.Kind, Model = ReceivedMessageView.Model(message.Model, message.ReceivedAtUtc) });
     }
 
     public bool Start(string amrId)
@@ -210,7 +212,7 @@ public sealed class FleetMapSession : IAsyncDisposable
                 var data = vehicle.Received.Read();
                 return new { navigation = vehicle.Simulation.Read(), source = "mqtt-grid-control-receiver",
                     position = GridMapCoordinates.ReceivedCell(data.Telemetry, vehicle.Settings.Map.GetLength(0), vehicle.Settings.Map.GetLength(1)),
-                    amrId = vehicle.Settings.AmrId, receivedTelemetry = data.Telemetry, receivedHeartbeat = data.Heartbeat,
+                    amrId = vehicle.Settings.AmrId, receivedTelemetry = data.ReceivedTelemetry, receivedHeartbeat = data.ReceivedHeartbeat,
                     receivedTrail = vehicle.Trail.ToArray(), telemetryCount = data.TelemetryCount, heartbeatCount = data.HeartbeatCount,
                     rejectedCount = 0, lastPublishedTimestamp = (long?)null, brokerState = _broker, failure = vehicle.Failure ?? _failure,
                     mqttEndpoint = $"{vehicle.Settings.Mqtt!.Connection.Host}:{vehicle.Settings.Mqtt.Connection.Port}",

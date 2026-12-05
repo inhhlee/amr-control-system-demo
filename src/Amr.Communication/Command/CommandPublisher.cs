@@ -1,5 +1,7 @@
 using System.Buffers;
 using Amr.Communication.Validation;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 using MQTTnet;
 using MQTTnet.Protocol;
 
@@ -39,7 +41,7 @@ public sealed class CommandPublisher
             throw new CommandValidationException(new(ValidationErrorCode.PayloadTooLarge, "$", "Payload exceeds 65536 bytes."));
         // 검사한 바이트와 실제 발행 바이트가 같도록 호출자가 가진 가변 버퍼를 분리한다.
         byte[] snapshot = payload.ToArray();
-        string topic = $"amr/{amrId}/command";
+        string topic = MqttTopics.Command(amrId ?? string.Empty);
         var validation = _validator.Validate(topic, new ReadOnlySequence<byte>(snapshot));
         if (!validation.IsValid) throw new CommandValidationException(validation.Error!);
         cancellationToken.ThrowIfCancellationRequested();

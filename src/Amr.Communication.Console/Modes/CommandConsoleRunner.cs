@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
 using Amr.Communication.Command;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 using Amr.Communication.ConsoleApp.Logging;
 using Amr.Communication.Mqtt;
 using MQTTnet;
@@ -26,8 +28,8 @@ internal static class CommandConsoleRunner
             amrId = options.AmrId;
             command = new($"CMD-{Guid.NewGuid():N}", options.Type, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 new(options.X, options.Y));
-            byte[] payload = command.ToPayload();
-            var validation = new CommandValidator().Validate($"amr/{amrId}/command", new ReadOnlySequence<byte>(payload));
+            byte[] payload = JsonSerializer.SerializeToUtf8Bytes(command);
+            var validation = new CommandValidator().Validate(MqttTopics.Command(amrId), new ReadOnlySequence<byte>(payload));
             if (!validation.IsValid) throw new CommandValidationException(validation.Error!);
             userCancellation.ThrowIfCancellationRequested();
             Report("CommandRequested");

@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Amr.Communication.Command;
 using Amr.Communication.Mqtt;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 using Amr.Simulator.Configuration;
 using Amr.Simulator.Simulation;
 using MQTTnet;
@@ -22,7 +24,7 @@ public static class MqttCommandSimulationSession
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var client = new MqttClientFactory().CreateMqttClient();
         using var connection = new MqttConnection(client);
-        string topic = $"amr/{settings.AmrId}/command";
+        string topic = MqttTopics.Command(settings.AmrId);
         int accepting = 0, failed = 0, closing = 0;
         output = TextWriter.Synchronized(output); error = TextWriter.Synchronized(error);
         Task Receive(MqttApplicationMessageReceivedEventArgs args)
@@ -62,7 +64,7 @@ public static class MqttCommandSimulationSession
             while (await timer.WaitForNextTickAsync(stop.Token))
             {
                 long now = clock.GetTimestamp();
-                var replies = new List<CommandFinalReply>(motion.Advance(clock.GetElapsedTime(last, now).TotalSeconds));
+                var replies = new List<AckMessage>(motion.Advance(clock.GetElapsedTime(last, now).TotalSeconds));
                 last = now;
                 bool commandReceived = false;
                 while (queue.Reader.TryRead(out var command))
@@ -76,7 +78,7 @@ public static class MqttCommandSimulationSession
                 { await Telemetry(); lastTelemetry = now; }
                 foreach (var reply in replies)
                 {
-                    await Publish("ack", new { id = settings.AmrId, cmdId = reply.CommandId, result = reply.Result, ts = reply.Timestamp, reason = reply.Reason });
+                    await Publish(MqttTopics.Ack(settings.AmrId), reply);
                     await output.WriteLineAsync($"FinalAckPublished AmrId={settings.AmrId} CmdId={reply.CommandId} Result={reply.Result} Reason={reply.Reason} Delivery=Unconfirmed");
                 }
                 if (clock.GetElapsedTime(lastHeartbeat, now).TotalMilliseconds >= options.HeartbeatMs)
@@ -107,14 +109,16 @@ public static class MqttCommandSimulationSession
         await output.WriteLineAsync($"CommandSessionEnded ExitCode={failed}");
         return failed;
 
-        Task Telemetry() => Publish("telemetry", new { id = settings.AmrId, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            pos = new { x = motion.Position.X, y = motion.Position.Y }, sp = motion.SpeedMps, state = motion.State });
-        Task Heartbeat() => Publish("heartbeat", new { id = settings.AmrId, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), status = "OK" });
-        async Task Publish(string kind, object value)
+        Task Telemetry() => Publish(MqttTopics.Telemetry(settings.AmrId),
+            new TelemetryMessage(settings.AmrId, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                new(motion.Position.X, motion.Position.Y), motion.SpeedMps, motion.State));
+        Task Heartbeat() => Publish(MqttTopics.Heartbeat(settings.AmrId),
+            new HeartbeatMessage(settings.AmrId, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), "OK"));
+        async Task Publish<T>(string publishTopic, T value)
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(3));
-            var result = await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic($"amr/{settings.AmrId}/{kind}")
+            var result = await client.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(publishTopic)
                 .WithPayload(JsonSerializer.SerializeToUtf8Bytes(value)).WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtMostOnce).WithRetainFlag(false).Build(), deadline.Token);
             if (!result.IsSuccess) throw new IOException("PublicationRejected");
         }

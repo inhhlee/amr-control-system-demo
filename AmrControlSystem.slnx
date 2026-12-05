@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Amr.Contracts/Amr.Contracts.csproj" />
     <Project Path="src/Amr.Communication/Amr.Communication.csproj" />
     <Project Path="src/Amr.Communication.Console/Amr.Communication.Console.csproj" />
     <Project Path="src/Amr.Simulator/Amr.Simulator.csproj" />

@@ -1,5 +1,7 @@
+using System.Text.Json;
 using System.Buffers;
 using System.Text;
+using Amr.Contracts.Messages;
 using Amr.Communication.Command;
 using Amr.Communication.Validation;
 using Xunit;
@@ -18,7 +20,7 @@ public sealed class CommandValidationTests
     public void ValidCommands_RoundTripWithoutChangingFields(string type, double? x, double? y)
     {
         var message = new CommandMessage("CMD-요청", type, long.MinValue, new(x, y));
-        var result = new CommandValidator().Validate("amr/AMR_001/command", new(message.ToPayload()));
+        var result = new CommandValidator().Validate("amr/AMR_001/command", new(JsonSerializer.SerializeToUtf8Bytes(message)));
         Assert.True(result.IsValid);
         Assert.Null(result.Error);
         Assert.Equal(message, result.Message);
@@ -95,7 +97,7 @@ public sealed class CommandValidationTests
     public void SignedTimestamp_IsPreserved(long timestamp)
     {
         var message = new CommandMessage("id", "RESET", timestamp, new());
-        Assert.Equal(timestamp, new CommandValidator().Validate("amr/A/command", new(message.ToPayload())).Message!.Timestamp);
+        Assert.Equal(timestamp, new CommandValidator().Validate("amr/A/command", new(JsonSerializer.SerializeToUtf8Bytes(message))).Message!.Timestamp);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Communication.Monitoring;
 using Amr.Simulator.Telemetry;
 using Amr.Simulator.Navigation;
@@ -88,7 +88,7 @@ public sealed class GridMapSession : IAsyncDisposable
             else if (_mqtt is not null && navigation.Phase == "Completed") navigation = navigation with {Phase="WaitingForTelemetry"};
             return new { navigation,stepIntervalMs=StepIntervalMs,source=_mqtt is null?"csharp-grid-navigation":"mqtt-grid-control-receiver",
                 position=_mqtt is null?navigation.Current:ReceivedCell(data.Telemetry),configurationPath=ConfigurationPath,amrId=AmrId,cellSizeMeters=GridTelemetry.CellSizeMeters,
-                receivedTelemetry=data.Telemetry,receivedHeartbeat=data.Heartbeat,receivedTrail=_receivedTrail.ToArray(),
+                receivedTelemetry=data.ReceivedTelemetry,receivedHeartbeat=data.ReceivedHeartbeat,receivedTrail=_receivedTrail.ToArray(),
                 telemetryCount=data.TelemetryCount,heartbeatCount=data.HeartbeatCount,publishedCount=_published,rejectedCount=_rejected,
                 lastPublishedTimestamp=_lastPublishedTimestamp,missionFinalTelemetry=_missionFinal,missionFinalReceived=_finalConfirmed,
                 heartbeatMonitor=_control?.Heartbeat??_lastHeartbeat,brokerState=_brokerState,failure=_failure,
@@ -150,12 +150,12 @@ public sealed class GridMapSession : IAsyncDisposable
         }
     }
     public void SetObstacle(GridCell cell,bool blocked) { lock(_gate) if(_simulation.SetObstacle(cell,blocked))Record("GridMapChanged"); }
-    private void Receive(object model)
+    private void Receive(object model, DateTimeOffset receivedAtUtc)
     {
         lock(_gate)
         {
             if(model is TelemetryMessage t &&(t.Id!=AmrId||ReceivedCell(t)is null)){_rejected++;Record("GridTelemetryRejected");return;}
-            if(_received.Apply(model))
+            if(_received.Apply(model, receivedAtUtc))
             {
                 if(model is TelemetryMessage telemetry && ReceivedCell(telemetry)is {} cell &&(_receivedTrail.Count==0||_receivedTrail[^1]!=cell))_receivedTrail.Add(cell);
                 CheckFinal(); Record("GridControlReceived");

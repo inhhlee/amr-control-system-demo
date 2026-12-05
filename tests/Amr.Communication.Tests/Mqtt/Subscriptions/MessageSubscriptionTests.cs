@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Amr.Contracts.Messages;
 using Amr.Communication.Models;
 using Amr.Communication.Mqtt;
 using Amr.Communication.Validation;
@@ -20,7 +21,7 @@ public sealed class MessageSubscriptionTests
         var monitor=new SingleAmrHeartbeatMonitor("AMR_001");monitor.Start();
         int observations=0,failures=0;
         using var subscription=new MessageSubscription(client,_=>throw new IOException("slow/failed Core"),_=>{},_=>failures++,
-            normalHeartbeat:(message,stamp)=>{observations++;monitor.Observe(message.Id,message.ReceivedAtUtc,stamp);});
+            normalHeartbeat:(message,receivedAt,stamp)=>{observations++;monitor.Observe(message.Id,receivedAt,stamp);});
         Approve(client);await subscription.SubscribeAsync();
         await client.ReceiveAsync(Message("telemetry"));
         await client.ReceiveAsync(Message("heartbeat",json:"{}"));
@@ -34,7 +35,7 @@ public sealed class MessageSubscriptionTests
     {
         var client=new FakeMqttClient{IsConnected=true};var clock=new ReceiptClock();long observed=-1;
         using var subscription=new MessageSubscription(client,_=>{},_=>{},_=>Assert.Fail("unexpected failure"),
-            diagnostic:_=>clock.Stamp=999,normalHeartbeat:(_,stamp)=>observed=stamp,clock:clock);
+            diagnostic:_=>clock.Stamp=999,normalHeartbeat:(_,_,stamp)=>observed=stamp,clock:clock);
         Approve(client);await subscription.SubscribeAsync();await client.ReceiveAsync(Message("heartbeat"));
         Assert.Equal(100,observed);
     }
@@ -87,10 +88,10 @@ public sealed class MessageSubscriptionTests
             Assert.InRange(actual.ReceivedAtUtc, before, DateTimeOffset.UtcNow);
             object expected = kind switch
             {
-                "heartbeat" => new HeartbeatMessage(id, 101, "OK", actual.ReceivedAtUtc),
-                "telemetry" => new TelemetryMessage(id, 102, new(1.2, -3.4), 0.5, "BUSY", actual.ReceivedAtUtc),
-                "alarm" => new AlarmMessage(id, 103, " A01 ", "WARN", "CLEARED", " 경고 ", actual.ReceivedAtUtc),
-                _ => new AckMessage("CMD_1", "FAILURE", 104, null, " 이동 불가 ", actual.ReceivedAtUtc)
+                "heartbeat" => new HeartbeatMessage(id, 101, "OK"),
+                "telemetry" => new TelemetryMessage(id, 102, new(1.2, -3.4), 0.5, "BUSY"),
+                "alarm" => new AlarmMessage(id, 103, " A01 ", "WARN", "CLEARED", " 경고 "),
+                _ => new AckMessage("CMD_1", "FAILURE", 104, null, " 이동 불가 ")
             };
             Assert.Equal(expected, actual.Model);
         }
@@ -128,7 +129,7 @@ public sealed class MessageSubscriptionTests
         var envelope = Assert.Single(messages);
         Assert.Equal(id, envelope.AmrId);
         Assert.Equal(new AckMessage(" CMD_1 ", result, long.MinValue, includeId ? id : null,
-            includeReason ? " 원형\n보존 " : null, envelope.ReceivedAtUtc), Assert.IsType<AckMessage>(envelope.Model));
+            includeReason ? " 원형\n보존 " : null), Assert.IsType<AckMessage>(envelope.Model));
     }
 
     public static IEnumerable<object[]> RejectionCases()

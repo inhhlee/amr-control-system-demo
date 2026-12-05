@@ -1,16 +1,15 @@
-using Amr.Communication.Command;
+using Amr.Contracts.Messages;
 using Amr.Simulator.Configuration;
 
 namespace Amr.Simulator.Simulation;
 
-public sealed record CommandFinalReply(string CommandId, string Result, string Reason, long Timestamp);
-public sealed record CommandExecutionResult(IReadOnlyList<CommandFinalReply> Replies, string? Diagnostic = null);
+public sealed record CommandExecutionResult(IReadOnlyList<AckMessage> Replies, string? Diagnostic = null);
 
 // 한 실행 루프가 명령과 시간을 순차 전달한다. 정지/도착 경합도 이 경계의 순서로 결정한다.
 public sealed class CommandDrivenAmr(SimulatorSettings settings, TimeProvider? clock = null, int requestCapacity = 128)
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    private readonly Dictionary<string, (CommandMessage Request, CommandFinalReply? Reply)> _requests = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (CommandMessage Request, AckMessage? Reply)> _requests = new(StringComparer.Ordinal);
     private SimulatedAmr? _motion;
     private string? _movingCommand;
     public Position2D Position { get; private set; } = settings.InitialPosition;
@@ -32,7 +31,7 @@ public sealed class CommandDrivenAmr(SimulatorSettings settings, TimeProvider? c
         if (command.Type == "RESET") return Complete(command.CommandId, "FAILURE", "RESET_NOT_IMPLEMENTED");
         if (command.Type == "STOP")
         {
-            var replies = new List<CommandFinalReply>();
+            var replies = new List<AckMessage>();
             if (_movingCommand is { } interrupted) replies.Add(Finish(interrupted, "FAILURE", "STOP_INTERRUPTED"));
             _motion = null; _movingCommand = null; State = "STOPPED";
             replies.Add(Finish(command.CommandId, "SUCCESS", "STOPPED"));
@@ -46,7 +45,7 @@ public sealed class CommandDrivenAmr(SimulatorSettings settings, TimeProvider? c
         _movingCommand = command.CommandId; State = "BUSY";
         return new([]); // 접수 시 최종 ACK를 보내지 않는다.
     }
-    public IReadOnlyList<CommandFinalReply> Advance(double seconds)
+    public IReadOnlyList<AckMessage> Advance(double seconds)
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (_motion is null) return [];
@@ -57,11 +56,12 @@ public sealed class CommandDrivenAmr(SimulatorSettings settings, TimeProvider? c
         return [Finish(id, "SUCCESS", "ARRIVED")];
     }
     private CommandExecutionResult Complete(string id, string result, string reason) => new([Finish(id, result, reason)]);
-    private CommandFinalReply Finish(string id, string result, string reason)
+    private AckMessage Finish(string id, string result, string reason)
     {
         var reply = Reply(id, result, reason);
         _requests[id] = (_requests[id].Request, reply);
         return reply;
     }
-    private CommandFinalReply Reply(string id, string result, string reason) => new(id, result, reason, _clock.GetUtcNow().ToUnixTimeMilliseconds());
+    private AckMessage Reply(string id, string result, string reason) =>
+        new(id, result, _clock.GetUtcNow().ToUnixTimeMilliseconds(), AmrId, reason);
 }

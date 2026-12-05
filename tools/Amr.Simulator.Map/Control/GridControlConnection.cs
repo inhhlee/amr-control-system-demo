@@ -5,7 +5,7 @@ namespace Amr.Simulator.Map.Control;
 
 public interface IGridControlConnection : IAsyncDisposable
 {
-    event Action<object>? Received;
+    event Action<object, DateTimeOffset>? Received;
     event Action<string>? Failed;
     event Action? Rejected;
     Task ConnectAsync(CancellationToken token);
@@ -20,11 +20,11 @@ public sealed class GridControlConnection : IGridControlConnection
     public GridControlConnection(SimulatorMqttOptions options, string amrId, TextWriter log, HeartbeatMonitorOptions? heartbeatOptions = null)
     {
         _receiver = new(options.Connection.Host, options.Connection.Port, amrId,
-            message => Received?.Invoke(message.Model), () => Rejected?.Invoke(),
+            message => Received?.Invoke(message.Model, message.ReceivedAtUtc), () => Rejected?.Invoke(),
             _ => { }, reason => Failed?.Invoke(reason), log, heartbeatOptions);
     }
 
-    public event Action<object>? Received;
+    public event Action<object, DateTimeOffset>? Received;
     public event Action<string>? Failed;
     public event Action? Rejected;
     public Task ConnectAsync(CancellationToken token) => _receiver.StartAsync(token);

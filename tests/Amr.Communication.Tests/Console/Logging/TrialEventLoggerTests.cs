@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Amr.Contracts.Messages;
 using Amr.Communication.Command;
 using Amr.Communication.ConsoleApp;
 using Amr.Communication.ConsoleApp.Logging;
@@ -21,7 +22,7 @@ public sealed class TrialEventLoggerTests
         var session = Guid.NewGuid();
         for (int i=0;i<20;i++) events.Observe(Telemetry(i, "IDLE"),session);
         events.Observe(Telemetry(20,"BUSY"),session);
-        events.Observe(new("Received",new ReceivedMessage("AMR_001","heartbeat",new HeartbeatMessage("AMR_001",100,"OK",DateTimeOffset.UtcNow),DateTimeOffset.UtcNow)),session);
+        events.Observe(new("Received",new ReceivedMessage("AMR_001","heartbeat",new HeartbeatMessage("AMR_001",100,"OK"),DateTimeOffset.UtcNow)),session);
         Assert.Equal(2,output.ToString().Split("종류=telemetry").Length-1);
         Assert.DoesNotContain("종류=heartbeat",output.ToString());
         Assert.Equal(21,capture.OfType("TelemetryReceived").Count());
@@ -39,7 +40,7 @@ public sealed class TrialEventLoggerTests
         var capture=new Capture();using var logger=Logger(capture);var output=new StringWriter();
         using var events=new TrialEventLogger(new(output,false),TrialConsoleOptions.Parse(["--trial"]),new(logger));
         events.Observe(Telemetry(1,"IDLE"),null);
-        events.Observe(new("Received",new ReceivedMessage("AMR_002","telemetry",new TelemetryMessage("AMR_002",100,new(2,0),0,"IDLE",DateTimeOffset.UtcNow),DateTimeOffset.UtcNow)),null);
+        events.Observe(new("Received",new ReceivedMessage("AMR_002","telemetry",new TelemetryMessage("AMR_002",100,new(2,0),0,"IDLE"),DateTimeOffset.UtcNow)),null);
         events.Observe(Telemetry(3,"IDLE"),null);
         Assert.Equal(new[]{"AMR_001","AMR_002"},capture.OfType("TelemetryResumed").Select(e=>Value(e,"AmrId")).ToArray());
         Assert.Equal(2,output.ToString().Split("종류=telemetry").Length-1);
@@ -92,7 +93,7 @@ public sealed class TrialEventLoggerTests
         var command=new CommandMessage("CMD-TEST","MOVE",100,new(3,2));
         events.Command("CommandRequested","발행요청",command,"요청 작성");
         events.Command("CommandPublished","명령발행",command,"MQTT 발행 반환, AMR 수행 미확인");
-        var ack=new AckMessage("CMD-TEST","FAILURE",200,null,"BUSY_MOVE_REJECTED",DateTimeOffset.UtcNow);
+        var ack=new AckMessage("CMD-TEST","FAILURE",200,null,"BUSY_MOVE_REJECTED");
         events.Observe(new("Received",new ReceivedMessage("AMR_001","ack",ack,DateTimeOffset.UtcNow)),null);
         var received=Assert.Single(capture.OfType("AckReceived"));Assert.Equal(LogEventLevel.Warning,received.Level);
         Assert.Equal("CMD-TEST",Value(received,"CommandId"));Assert.Equal("AMR_001",Value(received,"AmrId"));
@@ -103,7 +104,7 @@ public sealed class TrialEventLoggerTests
     private static Logger Logger(Capture sink)=>new LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(sink).CreateLogger();
     private static object? Value(LogEvent entry,string key)=>((ScalarValue)entry.Properties[key]).Value;
     private static CommunicationSessionEvent Telemetry(double x,string state)=>new("Received",new ReceivedMessage("AMR_001","telemetry",
-        new TelemetryMessage("AMR_001",100,new(x,0),state=="BUSY"?1:0,state,DateTimeOffset.UtcNow),DateTimeOffset.UtcNow));
+        new TelemetryMessage("AMR_001",100,new(x,0),state=="BUSY"?1:0,state),DateTimeOffset.UtcNow));
     private sealed class Capture:ILogEventSink
     {
         internal ConcurrentQueue<LogEvent> Events {get;}=new();

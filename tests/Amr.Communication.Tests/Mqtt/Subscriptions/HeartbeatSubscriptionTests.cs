@@ -1,5 +1,5 @@
 using Amr.Communication.Mqtt;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Communication.Validation;
 using System.Text;
 using MQTTnet;
@@ -133,11 +133,11 @@ public sealed class HeartbeatSubscriptionTests
     public async Task Receive_ValidModelOncePerCallbackAndSameReceptionTimeAsDiagnostic()
     {
         var client = new FakeMqttClient { IsConnected = true };
-        var models = new List<HeartbeatMessage>();
+        var models = new List<(HeartbeatMessage Model, DateTimeOffset ReceivedAt)>();
         var diagnostics = new List<HeartbeatDiagnostic>();
         var rejected = new List<ValidationError>();
         var receiverErrors = new List<string>();
-        using var subscription = new HeartbeatSubscription(client, models.Add, rejected.Add,
+        using var subscription = new HeartbeatSubscription(client, (message, receivedAtUtc) => models.Add((message, receivedAtUtc)), rejected.Add,
             receiverErrors.Add, diagnostics.Add, showPayload: true);
         Task pending = subscription.SubscribeAsync();
         await client.ReceiveAsync(Message("amr/AMR_001/heartbeat", ValidJson));
@@ -150,14 +150,14 @@ public sealed class HeartbeatSubscriptionTests
         string longJson = new string(' ', 300) + ValidJson;
         var before = DateTimeOffset.UtcNow;
         await client.ReceiveAsync(Message("amr/AMR_001/heartbeat", longJson));
-        var model = Assert.Single(models);
+        var (model, receivedAt) = Assert.Single(models);
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal("AMR_001", model.Id);
         Assert.Equal(1791195767000, model.Timestamp);
         Assert.Equal("OK", model.Status);
-        Assert.Equal(diagnostic.ReceivedAtUtc, model.ReceivedAtUtc);
-        Assert.InRange(model.ReceivedAtUtc, before, DateTimeOffset.UtcNow);
-        Assert.Equal(TimeSpan.Zero, model.ReceivedAtUtc.Offset);
+        Assert.Equal(diagnostic.ReceivedAtUtc, receivedAt);
+        Assert.InRange(receivedAt, before, DateTimeOffset.UtcNow);
+        Assert.Equal(TimeSpan.Zero, receivedAt.Offset);
         Assert.True(diagnostic.IsValid);
         Assert.True(diagnostic.PayloadTruncated);
         Assert.Empty(rejected);
@@ -185,7 +185,7 @@ public sealed class HeartbeatSubscriptionTests
         var models = new List<HeartbeatMessage>();
         var rejected = new List<ValidationError>();
         var diagnostics = new List<HeartbeatDiagnostic>();
-        using var subscription = new HeartbeatSubscription(client, models.Add, rejected.Add,
+        using var subscription = new HeartbeatSubscription(client, (message, _) => models.Add(message), rejected.Add,
             _ => Assert.Fail("Receiver must not fail."), diagnostics.Add, showPayload: true);
         Approve(client);
         await subscription.SubscribeAsync();
@@ -212,7 +212,7 @@ public sealed class HeartbeatSubscriptionTests
         var client = new FakeMqttClient { IsConnected = true };
         var models = new List<HeartbeatMessage>();
         var rejected = new List<ValidationError>();
-        using var subscription = new HeartbeatSubscription(client, models.Add, rejected.Add, _ => { });
+        using var subscription = new HeartbeatSubscription(client, (message, _) => models.Add(message), rejected.Add, _ => { });
         Approve(client);
         await subscription.SubscribeAsync();
         byte[][] badPayloads =
@@ -240,7 +240,7 @@ public sealed class HeartbeatSubscriptionTests
         var rejected = new List<ValidationError>();
         var receiverErrors = new List<string>();
         int calls = 0;
-        using var subscription = new HeartbeatSubscription(client, _ =>
+        using var subscription = new HeartbeatSubscription(client, (_, _) =>
         {
             calls++;
             if (calls == 1) throw new InvalidOperationException("secret-receiver-detail");
@@ -263,7 +263,7 @@ public sealed class HeartbeatSubscriptionTests
         var client = new FakeMqttClient { IsConnected = true };
         var models = new List<HeartbeatMessage>();
         var rejected = new List<ValidationError>();
-        using var subscription = new HeartbeatSubscription(client, models.Add, rejected.Add, _ => { });
+        using var subscription = new HeartbeatSubscription(client, (message, _) => models.Add(message), rejected.Add, _ => { });
         Approve(client);
         await subscription.SubscribeAsync();
         await client.ReceiveAsync(Message("amr/AMR 001/heartbeat", ValidJson));
@@ -275,7 +275,7 @@ public sealed class HeartbeatSubscriptionTests
 
     private static HeartbeatSubscription CreateSubscription(
         FakeMqttClient client, Action<HeartbeatDiagnostic> diagnostic, bool showPayload = false) =>
-        new(client, _ => { }, _ => { }, _ => { }, diagnostic, showPayload);
+        new(client, (_, _) => { }, _ => { }, _ => { }, diagnostic, showPayload);
 
     private static MqttApplicationMessage Message(string topic, string payload) =>
         new MqttApplicationMessageBuilder().WithTopic(topic).WithPayload(payload)
