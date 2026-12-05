@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Amr.Communication.Command;
 using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Core;
 
 namespace Amr.Infrastructure;
@@ -57,7 +59,7 @@ public sealed partial class MqttAmrDataProvider
             if (session is null) throw new CommandPublishException(CommandPublishFailure.NotConnected);
             lock (_gate) _commands.BeginPublication(id);
             var message = new CommandMessage(id, request.Kind.ToString(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new(request.X, request.Y));
-            await _session.PublishCommandAsync(message.ToPayload(), _lifetime.Token, session).ConfigureAwait(false);
+            await _session.PublishCommandAsync(JsonSerializer.SerializeToUtf8Bytes(message), _lifetime.Token, session).ConfigureAwait(false);
             success = true;
         }
         catch (CommandPublishException error)
@@ -104,12 +106,12 @@ public sealed partial class MqttAmrDataProvider
                 }
                 if (_device?.State != state) AddHistory("상태", $"운행 {state}");
                 if (_source is null && state is AmrState.IDLE or AmrState.STOPPED) _source = new("수신 대기 위치", point.Position.X, point.Position.Y);
-                if (_currentMoveId is not null && state == AmrState.BUSY) _movementObservedAt ??= point.ReceivedAtUtc;
-                _device = new(point.Id, point.Position.X, point.Position.Y, point.Speed, state, BrokerConnection, _liveness, _lastHeartbeat, point.ReceivedAtUtc, _revision);
+                if (_currentMoveId is not null && state == AmrState.BUSY) _movementObservedAt ??= message.ReceivedAtUtc;
+                _device = new(point.Id, point.Position.X, point.Position.Y, point.Speed, state, BrokerConnection, _liveness, _lastHeartbeat, message.ReceivedAtUtc, _revision);
                 _connection = _connection with { TelemetryIsCurrent = true };
                 return true;
             case AckMessage ack:
-                var disposition = _commands.Receive(new(message.AmrId, ack.CommandId, ack.Result, ack.Reason, ack.Timestamp, ack.ReceivedAtUtc));
+                var disposition = _commands.Receive(new(message.AmrId, ack.CommandId, ack.Result, ack.Reason, ack.Timestamp, message.ReceivedAtUtc));
                 if (disposition is AckDisposition.Duplicate or AckDisposition.UnknownRequest) return false;
                 AddHistory("명령", $"{ack.CommandId} · {(disposition == AckDisposition.Conflict ? "상충 응답 · 기존 결과 유지" : ack.Result)} · {ack.Reason}");
                 return true;
@@ -117,7 +119,7 @@ public sealed partial class MqttAmrDataProvider
                 if (!_alarms.ContainsKey(alarm.Code) && _alarms.Count >= 256)
                 { _connection = _connection with { DataWarning = "알람 보관 한도 도달 · 새 코드 수집 중단" }; return true; }
                 var previous = _alarms.GetValueOrDefault(alarm.Code);
-                var current = new AlarmSnapshot(alarm.Id, alarm.Code, alarm.Message ?? alarm.Code, alarm.ReceivedAtUtc, _revision)
+                var current = new AlarmSnapshot(alarm.Id, alarm.Code, alarm.Message ?? alarm.Code, message.ReceivedAtUtc, _revision)
                 { Severity = alarm.Level is "ERR" or "FATAL" ? AlarmSeverity.Error : alarm.Level == "WARN" ? AlarmSeverity.Warning : AlarmSeverity.Unknown,
                     IsActive = alarm.AlarmState == "ACTIVE", Note = $"실제 수신 · {alarm.Level} · {alarm.AlarmState}" };
                 _alarms[alarm.Code] = current;

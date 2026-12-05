@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Communication.Validation;
 using Xunit;
 
@@ -31,7 +31,7 @@ public sealed class TelemetryValidatorTests
         Assert.Equal(new TelemetryPosition(1.2, -3.4), message.Position);
         Assert.Equal(0.5, message.Speed);
         Assert.Equal(state, message.State);
-        Assert.Equal(ReceivedAt, message.ReceivedAtUtc);
+        Assert.Equal(ReceivedAt, result.ReceivedAtUtc);
     }
 
     [Theory]

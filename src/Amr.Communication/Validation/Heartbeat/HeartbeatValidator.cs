@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 
 namespace Amr.Communication.Validation;
 
@@ -13,7 +14,7 @@ public sealed class HeartbeatValidator
 
     public HeartbeatValidationResult Validate(
         string? topic, ReadOnlySequence<byte> payload, DateTimeOffset receivedAtUtc) =>
-        MessageValidation.Validate(topic, payload, "heartbeat",
+        MessageValidation.Validate(topic, payload, MqttTopics.HeartbeatKind,
             (root, topicId) => ValidateObject(root, topicId, receivedAtUtc), Fail);
 
     private static HeartbeatValidationResult ValidateObject(JsonElement root, string topicId, DateTimeOffset receivedAtUtc)
@@ -38,7 +39,7 @@ public sealed class HeartbeatValidator
             return Fail(new(ValidationErrorCode.InvalidValue, "$.status", "Status must be OK."));
         }
 
-        return HeartbeatValidationResult.Success(new HeartbeatMessage(id, timestamp, status, receivedAtUtc));
+        return HeartbeatValidationResult.Success(new HeartbeatMessage(id, timestamp, status), receivedAtUtc);
     }
 
     private static HeartbeatValidationResult Fail(ValidationError error) =>

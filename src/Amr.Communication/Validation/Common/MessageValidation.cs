@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
+using Amr.Contracts.Topics;
 
 namespace Amr.Communication.Validation;
 
@@ -22,9 +23,9 @@ internal static class MessageValidation
         }
 
         string[] parts = topic?.Split('/') ?? [];
-        if (parts.Length != 3 || parts[0] != "amr" || parts[2] != kind)
+        if (parts.Length != 3 || parts[0] != MqttTopics.Root || parts[2] != kind)
         {
-            return failure(new(ValidationErrorCode.InvalidTopic, "$topic", $"Expected amr/{{amrId}}/{kind}."));
+            return failure(new(ValidationErrorCode.InvalidTopic, "$topic", $"Expected {MqttTopics.Root}/{{amrId}}/{kind}."));
         }
         string topicId = parts[1];
         if (topicId.Length == 0 || topicId.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '+' or '#'))

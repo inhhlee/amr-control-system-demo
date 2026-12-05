@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Amr.Contracts.Messages;
 using Amr.Communication.Models;
 using Amr.Communication.Mqtt;
 using Xunit;
@@ -82,7 +83,7 @@ public sealed class AmrReceiveQueueShutdownTests
         await first.StopAsync(Limit);
         var second = new AmrReceiveQueue((_, _) => Task.CompletedTask, amrLimit: 1);
         Assert.Equal(QueueAdmission.Accepted, second.TryEnqueue(new("AMR_002", "heartbeat",
-            new HeartbeatMessage("AMR_002", 2, "OK", DateTimeOffset.UtcNow), DateTimeOffset.UtcNow)));
+            new HeartbeatMessage("AMR_002", 2, "OK"), DateTimeOffset.UtcNow)));
         await second.StopAsync(Limit);
     }
 
@@ -106,5 +107,5 @@ public sealed class AmrReceiveQueueShutdownTests
 
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static ReceivedMessage Message(long ts) => new("AMR_001", "heartbeat",
-        new HeartbeatMessage("AMR_001", ts, "OK", DateTimeOffset.UtcNow), DateTimeOffset.UtcNow);
+        new HeartbeatMessage("AMR_001", ts, "OK"), DateTimeOffset.UtcNow);
 }

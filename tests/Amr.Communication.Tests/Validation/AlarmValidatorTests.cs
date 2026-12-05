@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Communication.Validation;
 using Xunit;
 
@@ -38,8 +38,9 @@ public sealed class AlarmValidatorTests
         var result = Validate(SerializeFields(fields));
         Assert.True(result.IsValid);
         Assert.Null(result.Error);
+        Assert.Equal(ReceivedAt, result.ReceivedAtUtc);
         Assert.Equal(new AlarmMessage("AMR_001", 1791195767000, code, level, state,
-            includeMessage ? text : null, ReceivedAt), result.Message);
+            includeMessage ? text : null), result.Message);
     }
 
     [Theory]
@@ -53,7 +54,7 @@ public sealed class AlarmValidatorTests
         var result = Validate(BuildJson("ts", timestamp.ToString(CultureInfo.InvariantCulture)));
         Assert.True(result.IsValid);
         Assert.Equal(timestamp, result.Message!.Timestamp);
-        Assert.Equal(ReceivedAt, result.Message.ReceivedAtUtc);
+        Assert.Equal(ReceivedAt, result.ReceivedAtUtc);
     }
 
     [Theory]

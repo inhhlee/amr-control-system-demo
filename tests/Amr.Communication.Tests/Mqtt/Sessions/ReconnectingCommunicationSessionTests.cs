@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Collections.Concurrent;
+using Amr.Contracts.Messages;
 using Amr.Communication.Command;
 using Amr.Communication.Mqtt;
 using MQTTnet;
@@ -32,7 +34,7 @@ public sealed class ReconnectingCommunicationSessionTests
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(4));
         while (!predicate()) await Task.Delay(5, stop.Token);
     }
-    private static byte[] Stop(string id = "ONE") => new CommandMessage(id, "STOP", 100, new()).ToPayload();
+    private static byte[] Stop(string id = "ONE") => JsonSerializer.SerializeToUtf8Bytes(new CommandMessage(id, "STOP", 100, new()));
     private static MqttApplicationMessage Heartbeat(long ts) => new MqttApplicationMessageBuilder().WithTopic("amr/ONE/heartbeat")
         .WithPayload($$"""{"id":"ONE","ts":{{ts}},"status":"OK"}""").Build();
 

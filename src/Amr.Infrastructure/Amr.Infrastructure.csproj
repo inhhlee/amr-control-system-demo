@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../Amr.Core/Amr.Core.csproj" />
     <ProjectReference Include="../Amr.Communication/Amr.Communication.csproj" />
+    <ProjectReference Include="../Amr.Contracts/Amr.Contracts.csproj" />
   </ItemGroup>
 </Project>

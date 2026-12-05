@@ -1,4 +1,4 @@
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Simulator.Navigation;
 
 namespace Amr.Simulator.Map.Control;

@@ -1,6 +1,6 @@
 using Amr.Simulator.Navigation;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Communication.Mqtt;
 using Amr.Simulator.Map.Control;
 using Amr.Simulator.Telemetry;
@@ -76,7 +76,7 @@ public sealed class GridMqttTests
         Assert.Equal(1, snapshot.X); Assert.Equal(-1, snapshot.Y);
         Assert.Equal("BUSY", snapshot.State);
         Assert.Equal(1 / 0.6, snapshot.Speed, 10);
-        var received = new TelemetryMessage("robot", 1, new(snapshot.X, snapshot.Y), snapshot.Speed, snapshot.State, DateTimeOffset.UtcNow);
+        var received = new TelemetryMessage("robot", 1, new(snapshot.X, snapshot.Y), snapshot.Speed, snapshot.State);
         Assert.Equal(navigator.Read().Current, GridMapCoordinates.ReceivedCell(received));
     }
 
@@ -88,7 +88,7 @@ public sealed class GridMqttTests
     [InlineData(0, -5)]
     [InlineData(0, 1)]
     public void InvalidGridCoordinateIsNotDisplayed(double x, double y) =>
-        Assert.Null(GridMapCoordinates.ReceivedCell(new("r", 1, new(x, y), 0, "IDLE", DateTimeOffset.UtcNow)));
+        Assert.Null(GridMapCoordinates.ReceivedCell(new("r", 1, new(x, y), 0, "IDLE")));
 
     [Fact]
     public async Task PublishedPositionNeverFillsReceivedPosition()
@@ -97,7 +97,7 @@ public sealed class GridMqttTests
         fixture.Session.Start();
         await Wait(() => Read(fixture.Session).GetProperty("publishedCount").GetInt32() > 0);
         Assert.Equal(JsonValueKind.Null, Read(fixture.Session).GetProperty("position").ValueKind);
-        fixture.Connection.Inject(new TelemetryMessage(fixture.Session.AmrId, 10, new(2, -2), 0, "IDLE", DateTimeOffset.UtcNow));
+        fixture.Connection.Inject(new TelemetryMessage(fixture.Session.AmrId, 10, new(2, -2), 0, "IDLE"));
         var state = Read(fixture.Session);
         Assert.Equal(2, state.GetProperty("position").GetProperty("row").GetInt32());
         Assert.Equal(2, state.GetProperty("position").GetProperty("col").GetInt32());
@@ -110,9 +110,9 @@ public sealed class GridMqttTests
         await using var fixture = new Fixture(new FakeConnection { Echo = false });
         fixture.Session.Start();
         await Wait(() => Read(fixture.Session).GetProperty("publishedCount").GetInt32() > 0);
-        fixture.Connection.Inject(new HeartbeatMessage(fixture.Session.AmrId, 1, "OK", DateTimeOffset.UtcNow));
-        fixture.Connection.Inject(new TelemetryMessage("other", 1, new(0, 0), 0, "IDLE", DateTimeOffset.UtcNow));
-        fixture.Connection.Inject(new TelemetryMessage(fixture.Session.AmrId, 2, new(0.5, 0), 0, "IDLE", DateTimeOffset.UtcNow));
+        fixture.Connection.Inject(new HeartbeatMessage(fixture.Session.AmrId, 1, "OK"));
+        fixture.Connection.Inject(new TelemetryMessage("other", 1, new(0, 0), 0, "IDLE"));
+        fixture.Connection.Inject(new TelemetryMessage(fixture.Session.AmrId, 2, new(0.5, 0), 0, "IDLE"));
         fixture.Connection.Reject();
         var state = Read(fixture.Session);
         Assert.Equal(JsonValueKind.Null, state.GetProperty("position").ValueKind);
@@ -324,7 +324,7 @@ public sealed class GridMqttTests
     }
     private sealed class FakeConnection : IGridControlConnection
     {
-        public event Action<object>? Received;
+        public event Action<object, DateTimeOffset>? Received;
         public event Action<string>? Failed;
         public event Action? Rejected;
         public bool Echo { get; init; } = true;
@@ -352,17 +352,17 @@ public sealed class GridMqttTests
             var json = document.RootElement;
             string id = json.GetProperty("id").GetString()!;
             long ts = json.GetProperty("ts").GetInt64();
-            if (publication.Kind == "Heartbeat") Received?.Invoke(new HeartbeatMessage(id, ts, "OK", DateTimeOffset.UtcNow));
+            if (publication.Kind == "Heartbeat") Inject(new HeartbeatMessage(id, ts, "OK"));
             else
             {
                 var position = json.GetProperty("pos");
                 double x = position.GetProperty("x").GetDouble(), y = position.GetProperty("y").GetDouble();
-                if (!(DropFinal && x == 5 && y == -4)) Received?.Invoke(new TelemetryMessage(id, ts, new(x, y),
-                    json.GetProperty("sp").GetDouble(), json.GetProperty("state").GetString()!, DateTimeOffset.UtcNow));
+                if (!(DropFinal && x == 5 && y == -4)) Inject(new TelemetryMessage(id, ts, new(x, y),
+                    json.GetProperty("sp").GetDouble(), json.GetProperty("state").GetString()!));
             }
             return Task.CompletedTask;
         }
-        public void Inject(object model) => Received?.Invoke(model);
+        public void Inject(object model) => Received?.Invoke(model, DateTimeOffset.UtcNow);
         public void Lose() => Failed?.Invoke("BrokerDisconnected");
         public void Reject() => Rejected?.Invoke();
         public void ReleaseDisposal() => _dispose.TrySetResult();

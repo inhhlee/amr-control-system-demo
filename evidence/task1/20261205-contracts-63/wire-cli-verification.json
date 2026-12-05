@@ -1,0 +1,120 @@
+{
+  "issue": 63,
+  "baselineCommit": "4aa0b8a",
+  "execution": "Actual .NET Console and Simulator processes with an ephemeral loopback MQTT v5 test peer; no Mosquitto, Docker or external service used.",
+  "caseCount": 13,
+  "comparisons": {
+    "console": {
+      "normalizedCapturesIdentical": true,
+      "referenceSha256": "8dfee045a813bf0035c0743098f077efd8b008086193421ac153f5b2d0418496",
+      "candidateSha256": "8dfee045a813bf0035c0743098f077efd8b008086193421ac153f5b2d0418496"
+    },
+    "trial": {
+      "normalizedCapturesIdentical": true,
+      "referenceSha256": "752a1230689e5c79fe9c19e1a8af8a58ee508af58603bd37a18a1d30a4b74458",
+      "candidateSha256": "752a1230689e5c79fe9c19e1a8af8a58ee508af58603bd37a18a1d30a4b74458"
+    },
+    "simulator": {
+      "normalizedCapturesIdentical": true,
+      "referenceSha256": "06d7d61000cf1337f77782369919b6fe8d80f5439b3259cdaef88c1fb111cf38",
+      "candidateSha256": "06d7d61000cf1337f77782369919b6fe8d80f5439b3259cdaef88c1fb111cf38"
+    }
+  },
+  "normalization": [
+    "Runtime UTC/local timestamps",
+    "generated command IDs, run IDs and client IDs",
+    "ephemeral broker port"
+  ],
+  "checks": [
+    {
+      "name": "help",
+      "expectedExit": 0,
+      "observedExit": 0,
+      "scope": "Full stdout and stderr"
+    },
+    {
+      "name": "invalid arguments",
+      "modes": [
+        "general",
+        "unknown command",
+        "incomplete MOVE",
+        "monitor ID",
+        "trial reconnect attempts",
+        "invalid test-delay"
+      ],
+      "caseCount": 6,
+      "observedExit": 1,
+      "scope": "Full stdout and stderr; dynamic timestamps normalized"
+    },
+    {
+      "name": "one-shot command",
+      "types": [
+        "MOVE",
+        "STOP",
+        "RESET"
+      ],
+      "caseCount": 3,
+      "observedExit": 0,
+      "topic": "amr/AMR_002/command",
+      "qos": 0,
+      "retain": false,
+      "scope": "CLI stdout/stderr and MQTT payload text, JSON property order, fields, null omission, generated ID format and numeric timestamp validated"
+    },
+    {
+      "name": "subscriber",
+      "caseCount": 1,
+      "observedExit": 1,
+      "reason": "Peer deliberately disconnected after observations",
+      "filters": [
+        [
+          "amr/+/heartbeat",
+          32
+        ],
+        [
+          "amr/+/telemetry",
+          32
+        ],
+        [
+          "amr/+/alarm",
+          32
+        ],
+        [
+          "amr/+/ack",
+          32
+        ]
+      ],
+      "valid": {
+        "heartbeat": 1,
+        "telemetry": 1,
+        "alarm": 1,
+        "ack": 2
+      },
+      "rejected": 1,
+      "scope": "Subscribe filters/options, admission, payload preview, rejection and legacy Received-model diagnostics compared within their category"
+    },
+    {
+      "name": "trial console",
+      "caseCount": 1,
+      "observedExit": 0,
+      "commands": [
+        "help",
+        "status",
+        "move -3.25 4",
+        "/exit"
+      ],
+      "scope": "Complete line transcript, command topic/body, heartbeat/ACK observations, UNSUBSCRIBE filters and clean exit"
+    },
+    {
+      "name": "command-driven simulator",
+      "caseCount": 1,
+      "observedExit": 1,
+      "reason": "Peer deliberately disconnected after final ACK",
+      "topics": [
+        "amr/AMR_001/telemetry",
+        "amr/AMR_001/heartbeat",
+        "amr/AMR_001/ack"
+      ],
+      "scope": "Original JSON payload bytes except ts; MQTT QoS 0, retain false; MOVE executed, matched SUCCESS/ARRIVED ACK and exit/CLI transcript"
+    }
+  ]
+}

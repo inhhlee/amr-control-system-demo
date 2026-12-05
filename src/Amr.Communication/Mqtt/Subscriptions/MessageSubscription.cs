@@ -2,9 +2,10 @@ using System.Buffers;
 using System.Text;
 using Amr.Communication.Models;
 using Amr.Communication.Validation;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 using MQTTnet;
 using MQTTnet.Protocol;
-using Amr.Communication.Monitoring;
 
 namespace Amr.Communication.Mqtt;
 
@@ -19,7 +20,7 @@ public sealed class MessageSubscription : IDisposable
 {
     public static IReadOnlyList<string> TopicFilters { get; } = Array.AsReadOnly(new[]
     {
-        "amr/+/heartbeat", "amr/+/telemetry", "amr/+/alarm", "amr/+/ack"
+        MqttTopics.HeartbeatFilter, MqttTopics.TelemetryFilter, MqttTopics.AlarmFilter, MqttTopics.AckFilter
     });
     public const int PayloadPreviewLimit = 256;
     private readonly IMqttClient _client;
@@ -32,7 +33,7 @@ public sealed class MessageSubscription : IDisposable
     private readonly Action<CallbackFailure> _callbackFailed;
     private readonly Action<MessageDiagnostic>? _diagnostic;
     private readonly bool _showPayload;
-    private readonly Action<HeartbeatMessage, long>? _normalHeartbeat;
+    private readonly Action<HeartbeatMessage, DateTimeOffset, long>? _normalHeartbeat;
     private readonly TimeProvider _clock;
     private readonly object _gate = new();
     private bool _started;
@@ -48,7 +49,7 @@ public sealed class MessageSubscription : IDisposable
     public MessageSubscription(IMqttClient client, Action<ReceivedMessage> received,
         Action<ValidationError> rejected, Action<CallbackFailure> callbackFailed,
         Action<MessageDiagnostic>? diagnostic = null, bool showPayload = false,
-        Action<HeartbeatMessage, long>? normalHeartbeat = null, TimeProvider? clock = null)
+        Action<HeartbeatMessage, DateTimeOffset, long>? normalHeartbeat = null, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(received);
@@ -160,7 +161,7 @@ public sealed class MessageSubscription : IDisposable
             else
             {
                 if (model is HeartbeatMessage heartbeat && _normalHeartbeat is not null)
-                    Invoke(() => _normalHeartbeat(heartbeat, receivedTimestamp), "HeartbeatObservation");
+                    Invoke(() => _normalHeartbeat(heartbeat, receivedAt, receivedTimestamp), "HeartbeatObservation");
                 Invoke(() => _received(new(parts[1], kind, model!, receivedAt)), "Received");
             }
         }
@@ -172,16 +173,16 @@ public sealed class MessageSubscription : IDisposable
     {
         switch (kind)
         {
-            case "heartbeat":
+            case MqttTopics.HeartbeatKind:
                 var heartbeat = _heartbeat.Validate(topic, payload, receivedAt);
                 return (heartbeat.Message, heartbeat.Error);
-            case "telemetry":
+            case MqttTopics.TelemetryKind:
                 var telemetry = _telemetry.Validate(topic, payload, receivedAt);
                 return (telemetry.Message, telemetry.Error);
-            case "alarm":
+            case MqttTopics.AlarmKind:
                 var alarm = _alarm.Validate(topic, payload, receivedAt);
                 return (alarm.Message, alarm.Error);
-            case "ack":
+            case MqttTopics.AckKind:
                 var ack = _ack.Validate(topic, payload, receivedAt);
                 return (ack.Message, ack.Error);
             default:

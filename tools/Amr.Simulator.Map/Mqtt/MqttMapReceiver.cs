@@ -20,7 +20,8 @@ public sealed class MqttMapReceiver : IAsyncDisposable
             received(message);
             return Task.CompletedTask;
         }, entry => {
-            writer.WriteLine(JsonSerializer.Serialize(new { @event = entry.Name, value = entry.Value },
+            var value = entry.Value is ReceivedMessage receivedMessage ? ReceivedMessageView.From(receivedMessage) : entry.Value;
+            writer.WriteLine(JsonSerializer.Serialize(new { @event = entry.Name, value },
                 new JsonSerializerOptions(JsonSerializerDefaults.Web)));
             if (entry.Name == "Rejected") rejected();
             else if (entry.Name == "Failed") failed((string)entry.Value!);

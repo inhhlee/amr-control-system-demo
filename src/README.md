@@ -10,13 +10,16 @@
 
 ![AMR 관제 시스템의 역할별 폴더 구조](../.github/images/folder-structure.png)
 
-[이미지 확대](../.github/images/folder-structure.png) · [SVG 원본](../.github/images/folder-structure.svg). 아래 텍스트 트리는 실제 폴더명과 짧은 역할 설명을 함께 표시한다.
+[이미지 확대](../.github/images/folder-structure.png) · [SVG 원본](../.github/images/folder-structure.svg). 이미지는 역할별 폴더 이동 당시의 구성이다. 아래 트리에 현재 프로젝트와 폴더를 표시했다.
 
 ```text
 src/
+├─ Amr.Contracts/             MQTT 메시지·토픽 공통 규격
+│  ├─ Messages/               명령·좌표/상태·생존 신호·알람·응답 DTO
+│  └─ Topics/                 장비별 발행 토픽과 수신 필터
 ├─ Amr.Communication/          공통 MQTT 통신
-│  ├─ Command/                명령 형식·발행
-│  ├─ Models/                 수신 데이터
+│  ├─ Command/                명령 검사·발행
+│  ├─ Models/                 수신 대상·종류·UTC 수신 시각
 │  ├─ Monitoring/             생존 감시
 │  ├─ Mqtt/                   접속·구독·큐·세션
 │  └─ Validation/             유형별 메시지 검사
@@ -54,6 +57,8 @@ src/
 
 같은 역할의 partial 파일은 같은 폴더에 둔다. 이동한 C#69개와 화면 리소스1개의 내용·namespace는 유지했으며, 프로젝트 파일과 실행 명령도 같은 경로를 사용한다. [이동 전후 목록](../evidence/layout/20261101-role-folders-01/moves.json). 기존 실행 증거 안의 코드 경로는 당시 위치이며, 현재 위치는 이 목록으로 찾는다.
 
+MQTT 페이로드 필드는 [Amr.Contracts/Messages](Amr.Contracts/Messages/)에서, 토픽과 네 가지 구독 필터는 [MqttTopics.cs](Amr.Contracts/Topics/MqttTopics.cs)에서 확인한다. 명령 처리 결과는 [Amr.Core](#core)에서 추적한다.
+
 <a id="communication"></a>
 
 ## Amr.Communication — 공통 통신 라이브러리
@@ -63,7 +68,7 @@ src/
 | 내부 폴더 | 담당 기능 | 대표 파일 |
 | --- | --- | --- |
 | [Command](Amr.Communication/Command/) | 이동·정지·복구 명령의 형식 검사와 MQTT 발행 | [CommandPublisher.cs](Amr.Communication/Command/CommandPublisher.cs) |
-| [Models](Amr.Communication/Models/) | 검사된 위치·생존 신호·알람·응답 데이터 형식 | [ReceivedMessage.cs](Amr.Communication/Models/ReceivedMessage.cs) |
+| [Models](Amr.Communication/Models/) | 검증된 메시지를 토픽의 장비 ID·종류·UTC 수신 시각과 함께 전달 | [ReceivedMessage.cs](Amr.Communication/Models/ReceivedMessage.cs) |
 | [Monitoring](Amr.Communication/Monitoring/) | 생존 신호 수신·중단·복구 판정 | [SingleAmrHeartbeatMonitor.cs](Amr.Communication/Monitoring/SingleAmrHeartbeatMonitor.cs) |
 | [Mqtt/Connection](Amr.Communication/Mqtt/Connection/) | 서버 설정·접속·접속 실패·해제 | [MqttConnection.cs](Amr.Communication/Mqtt/Connection/MqttConnection.cs) |
 | [Mqtt/Subscriptions](Amr.Communication/Mqtt/Subscriptions/) | Topic 구독과 수신 메시지 검사·전달 | [MessageSubscription.cs](Amr.Communication/Mqtt/Subscriptions/MessageSubscription.cs) |

@@ -1,7 +1,8 @@
 using System.Buffers;
 using System.Text;
-using Amr.Communication.Models;
 using Amr.Communication.Validation;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 using MQTTnet;
 using MQTTnet.Protocol;
 
@@ -16,11 +17,11 @@ namespace Amr.Communication.Mqtt;
 /// </remarks>
 public sealed class HeartbeatSubscription : IDisposable
 {
-    public const string TopicFilter = "amr/+/heartbeat";
+    public const string TopicFilter = MqttTopics.HeartbeatFilter;
     public const int PayloadPreviewLimit = 256;
     private readonly IMqttClient _client;
     private readonly HeartbeatValidator _validator = new();
-    private readonly Action<HeartbeatMessage> _received;
+    private readonly Action<HeartbeatMessage, DateTimeOffset> _received;
     private readonly Action<ValidationError> _rejected;
     private readonly Action<string> _receiverFailed;
     private readonly Action<HeartbeatDiagnostic>? _diagnostic;
@@ -45,14 +46,14 @@ public sealed class HeartbeatSubscription : IDisposable
     /// MQTT 수신 콜백 밖으로 전파되므로 이 세 콜백은 자체 오류를 처리해야 한다.
     /// </remarks>
     /// <param name="client">MqttConnection이 소유하는 Client. 이 클래스는 Client를 폐기하지 않는다.</param>
-    /// <param name="received">검사를 통과한 모델을 한 번 전달받는 동기 콜백. 실패 시 재전달하지 않는다.</param>
+    /// <param name="received">검사를 통과한 메시지와 관제 수신 시각을 전달받는 동기 콜백.</param>
     /// <param name="rejected">입력 검사 실패를 전달받는 동기 콜백. 정상 수신자는 호출되지 않는다.</param>
     /// <param name="receiverFailed">received가 던진 예외의 형식 이름을 전달받는 동기 콜백.</param>
     /// <param name="diagnostic">검사 결과와 수신 정보를 전달받는 선택적 동기 진단 콜백.</param>
     /// <param name="showPayload">정상 입력만 최대 256바이트 미리보기를 제공한다. 비밀정보 없는 시험 입력에 사용한다.</param>
     public HeartbeatSubscription(
         IMqttClient client,
-        Action<HeartbeatMessage> received,
+        Action<HeartbeatMessage, DateTimeOffset> received,
         Action<ValidationError> rejected,
         Action<string> receiverFailed,
         Action<HeartbeatDiagnostic>? diagnostic = null,
@@ -190,7 +191,7 @@ public sealed class HeartbeatSubscription : IDisposable
 
             try
             {
-                _received(result.Message!);
+                _received(result.Message!, receivedAt);
             }
             catch (Exception exception)
             {

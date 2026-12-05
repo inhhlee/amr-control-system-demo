@@ -1,7 +1,7 @@
 using Amr.Simulator.Navigation;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Simulator.Map.Control;
 using Xunit;
 
@@ -96,7 +96,7 @@ public sealed class MapConfigurationTests
     [Fact]
     public void ReceivedCoordinatesUseConfiguredMapDimensionsAndSpeedUsesConfiguredInterval()
     {
-        var telemetry = new TelemetryMessage("CUSTOM_AMR", 1, new(7, -2), 0, "IDLE", DateTimeOffset.UtcNow);
+        var telemetry = new TelemetryMessage("CUSTOM_AMR", 1, new(7, -2), 0, "IDLE");
         Assert.Equal(new GridCell(2, 7), GridMapCoordinates.ReceivedCell(telemetry, 3, 8));
         Assert.Null(GridMapCoordinates.ReceivedCell(telemetry, 3, 7));
         var navigator = new GridNavigator(new(0, 0), [new(0, 7)], new int[3, 8]);

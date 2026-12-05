@@ -262,7 +262,7 @@ internal static class ConsoleRunner
         {
             // 실제 Core 업무 처리 대신 정상 모델 전달을 관찰하는 시험용 수신자다.
             // object Model의 실제 수신 유형별 필드를 출력하며 제어문자는 JSON 이스케이프한다.
-            Report($"Received {JsonSerializer.Serialize(message)}");
+            Report($"Received {JsonSerializer.Serialize(ReceivedMessageView.From(message))}");
             log?.Event("Received", properties: [("AmrId", message.AmrId), ("Kind", message.Kind), ("ReceivedAtUtc", message.ReceivedAtUtc)]);
         }
 

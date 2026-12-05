@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
+using Amr.Contracts.Topics;
 
 namespace Amr.Communication.Validation;
 
@@ -16,7 +17,7 @@ public sealed class AckValidator
     /// <remarks>유효한 FAILURE도 정상 모델로 반환한다. 명령 대조·재시도·Core 업무 처리·MQTT 구독은 수행하지 않는다.</remarks>
     public AckValidationResult Validate(
         string? topic, ReadOnlySequence<byte> payload, DateTimeOffset receivedAtUtc) =>
-        MessageValidation.Validate(topic, payload, "ack",
+        MessageValidation.Validate(topic, payload, MqttTopics.AckKind,
             (root, topicId) => ValidateObject(root, topicId, receivedAtUtc), AckValidationResult.Failure);
 
     private static AckValidationResult ValidateObject(JsonElement root, string topicId, DateTimeOffset receivedAtUtc)
@@ -60,6 +61,6 @@ public sealed class AckValidator
         }
 
         // Success는 검사 성공을 뜻한다. result == FAILURE도 변경 없이 정상 데이터로 전달한다.
-        return AckValidationResult.Success(new AckMessage(commandId, result, timestamp, id, reason, receivedAtUtc));
+        return AckValidationResult.Success(new AckMessage(commandId, result, timestamp, id, reason), receivedAtUtc);
     }
 }

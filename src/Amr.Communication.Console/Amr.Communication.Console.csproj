@@ -9,5 +9,6 @@
     <PackageReference Include="Serilog" Version="4.4.0" />
     <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
     <ProjectReference Include="../Amr.Communication/Amr.Communication.csproj" />
+    <ProjectReference Include="../Amr.Contracts/Amr.Contracts.csproj" />
   </ItemGroup>
 </Project>

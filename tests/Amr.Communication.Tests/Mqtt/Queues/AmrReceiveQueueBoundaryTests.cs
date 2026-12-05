@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
+using Amr.Contracts.Messages;
 using Amr.Communication.Models;
 using Amr.Communication.Mqtt;
 using Amr.Communication.Validation;
@@ -159,7 +160,7 @@ public sealed class AmrReceiveQueueBoundaryTests
 
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static ReceivedMessage Message(string id, long timestamp) => new(id, "heartbeat",
-        new HeartbeatMessage(id, timestamp, "OK", DateTimeOffset.UtcNow), DateTimeOffset.UtcNow);
+        new HeartbeatMessage(id, timestamp, "OK"), DateTimeOffset.UtcNow);
     private static string Payload(string id, int timestamp) => $$"""{"id":"{{id}}","ts":{{timestamp}},"status":"OK"}""";
     private static MqttApplicationMessage Packet(string id, string payload) => new MqttApplicationMessageBuilder()
         .WithTopic($"amr/{id}/heartbeat").WithPayload(payload).Build();

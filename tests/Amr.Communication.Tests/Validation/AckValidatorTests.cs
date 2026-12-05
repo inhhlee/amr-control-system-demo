@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using Amr.Communication.Models;
+using Amr.Contracts.Messages;
 using Amr.Communication.Validation;
 using Xunit;
 
@@ -36,8 +36,9 @@ public sealed class AckValidatorTests
         var actual = Validate(SerializeFields(fields));
         Assert.True(actual.IsValid);
         Assert.Null(actual.Error);
+        Assert.Equal(ReceivedAt, actual.ReceivedAtUtc);
         Assert.Equal(new AckMessage("CMD_001", result, 1791195767000,
-            includeId ? "AMR_001" : null, includeReason ? reason : null, ReceivedAt), actual.Message);
+            includeId ? "AMR_001" : null, includeReason ? reason : null), actual.Message);
     }
 
     [Theory]
@@ -55,7 +56,7 @@ public sealed class AckValidatorTests
         fields["reason"] = JsonSerializer.Serialize(reason);
         var actual = _validator.Validate($"amr/{id}/ack", Bytes(SerializeFields(fields)), ReceivedAt);
         Assert.True(actual.IsValid);
-        Assert.Equal(new AckMessage(commandId, result, 1791195767000, id, reason, ReceivedAt), actual.Message);
+        Assert.Equal(new AckMessage(commandId, result, 1791195767000, id, reason), actual.Message);
         AssertFailure(_validator.Validate("amr/장비-é/ack", Bytes(SerializeFields(fields)), ReceivedAt),
             ValidationErrorCode.IdMismatch, "$.id");
     }
@@ -255,7 +256,7 @@ public sealed class AckValidatorTests
         for (int i = 1; i < bytes.Length; i++) last = last.Append(bytes.AsMemory(i, 1));
         var result = _validator.Validate(Topic, new(first, 0, last, last.Memory.Length), ReceivedAt);
         Assert.True(result.IsValid);
-        Assert.Equal(new AckMessage("명령", "FAILURE", 1791195767000, null, null, ReceivedAt), result.Message);
+        Assert.Equal(new AckMessage("명령", "FAILURE", 1791195767000, null, null), result.Message);
     }
 
     [Fact]

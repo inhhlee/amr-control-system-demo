@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Amr.Contracts.Messages;
 using Amr.Communication.Models;
 using Amr.Communication.Mqtt;
 using Amr.Communication.Validation;
@@ -75,7 +76,7 @@ public sealed class AmrReceiveQueueTests
         // 원래 객체를 그대로 전달하므로 모델·대상·최초 수신 시각을 다시 만들지 않는다.
         for (int index = 0; index < firstMessages.Length; index++) Assert.Same(accepted[index], firstMessages[index]);
         var ack = Assert.IsType<AckMessage>(firstMessages[3].Model);
-        Assert.Equal(new AckMessage(" CMD_7 ", "FAILURE", 10, null, " 이동 불가 ", firstMessages[3].ReceivedAtUtc), ack);
+        Assert.Equal(new AckMessage(" CMD_7 ", "FAILURE", 10, null, " 이동 불가 "), ack);
     }
 
     [Fact]
@@ -268,7 +269,7 @@ public sealed class AmrReceiveQueueTests
     private static ReceivedMessage Message(string id, long timestamp)
     {
         var receivedAt = DateTimeOffset.Parse("2026-10-19T00:00:00Z");
-        return new(id, "heartbeat", new HeartbeatMessage(id, timestamp, "OK", receivedAt), receivedAt);
+        return new(id, "heartbeat", new HeartbeatMessage(id, timestamp, "OK"), receivedAt);
     }
 
     private static MqttApplicationMessage Packet(string id, string kind, string json) =>

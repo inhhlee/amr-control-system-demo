@@ -87,11 +87,11 @@ public sealed class ControlCommunicationSession : IAsyncDisposable
             error => { Emit("CallbackFailed", error); Fail("ReceiverCallbackFailed"); },
             diagnostic: showPayload ? diagnostic => Emit("MessageDiagnostic", diagnostic) : null,
             showPayload: showPayload,
-            normalHeartbeat: (message, stamp) => {
+            normalHeartbeat: (message, receivedAt, stamp) => {
                 lock (_gate)
                 {
                     if (_stopping || !_heartbeats.TryGetValue(message.Id, out var monitor)) return;
-                    var transition = monitor.Observe(message.Id, message.ReceivedAtUtc, stamp);
+                    var transition = monitor.Observe(message.Id, receivedAt, stamp);
                     if (transition is not null) Emit("Heartbeat" + transition.Kind, transition.Observation);
                     PublishObservation(message.Id);
                 }
