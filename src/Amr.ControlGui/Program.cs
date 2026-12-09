@@ -1,6 +1,9 @@
 using Amr.Infrastructure;
 using Amr.Core;
+using Amr.ControlGui.Views.Wpf;
 using Amr.Simulator.Configuration;
+using System.Diagnostics;
+using System.Windows.Interop;
 
 namespace Amr.ControlGui;
 
@@ -37,9 +40,8 @@ internal static class Program
                 commandTimeout: TimeSpan.FromSeconds(options.CommandTimeoutSeconds), destination: destination);
             try
             {
-                using var liveForm = new MainForm(actual, actual);
                 actual.Start();
-                Application.Run(liveForm);
+                RunDashboard(actual, () => new MainForm(actual, actual));
             }
             finally { actual.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
             return;
@@ -57,19 +59,53 @@ internal static class Program
             finally { grid.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
             return;
         }
-        // 실행 조립 지점: 인자가 없으면 최신 Figma 피드백용 Mock 화면을 실행한다.
-        // 위 --grid-url 분기는 기존 격자/MQTT 공급자다. 아래 수치는 Mock 개발 설정이다.
         var provider = new MockAmrDataProvider(subscriptionCapacity: 64, commandCapacity: 128, feedbackDemo: true);
         try
         {
-            using var form = new MainForm(provider, new MockCommandDispatcher(provider),
-                provider.AdvanceDeviceAsync, provider.CompleteCommandAsync);
-            Application.Run(form);
+            using var clock = MockSimulationClock.Start(provider);
+            var dispatcher = new MockCommandDispatcher(provider);
+            RunDashboard(provider, () => new MainForm(provider, dispatcher,
+                provider.AdvanceDeviceAsync, provider.CompleteCommandAsync, ownsSimulationClock: false));
         }
         finally
         {
             // 폼은 자기 구독만 정리한다. 공유 공급자의 소유자는 시작 지점이다.
             provider.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
+    }
+
+    private static void RunDashboard(IAmrDataProvider provider, Func<MainForm> createControls)
+    {
+        var application = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose };
+        var dashboard = new DashboardWindow(provider, selectedId =>
+        {
+            using var controls = createControls();
+            var owner = new WindowInteropHelper(application.MainWindow);
+            controls.ShowForDevice(new DialogOwner(owner.Handle), selectedId);
+        });
+        application.Run(dashboard);
+    }
+
+    private sealed class DialogOwner(IntPtr handle) : System.Windows.Forms.IWin32Window
+    {
+        public IntPtr Handle { get; } = handle;
+    }
+}
+
+internal static class MockSimulationClock
+{
+    public static System.Windows.Forms.Timer Start(MockAmrDataProvider provider)
+    {
+        var timer = new System.Windows.Forms.Timer { Interval = 100 };
+        long lastTick = Stopwatch.GetTimestamp();
+        timer.Tick += (_, _) =>
+        {
+            long now = Stopwatch.GetTimestamp();
+            double seconds = Stopwatch.GetElapsedTime(lastTick, now).TotalSeconds;
+            lastTick = now;
+            provider.AdvanceSimulations(seconds);
+        };
+        timer.Start();
+        return timer;
     }
 }

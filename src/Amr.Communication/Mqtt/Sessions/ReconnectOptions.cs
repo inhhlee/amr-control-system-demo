@@ -1,6 +1,6 @@
 namespace Amr.Communication.Mqtt;
 
-/// <summary>시험용 기본값. 최대 횟수는 최초 시도 이후의 추가 시도 수이며 정상 구독 후 초기화된다.</summary>
+/// <summary>재접속 정책 표준화 및 안전성 확보</summary>
 public sealed record ReconnectOptions
 {
     public TimeSpan Delay { get; init; } = TimeSpan.FromSeconds(5);
@@ -14,4 +14,11 @@ public sealed record ReconnectOptions
     }
 }
 
+/// <summary>
+/// 재접속 상태 전파
+/// </summary>
+/// <param name="Attempt"></param>
+/// <param name="Maximum"></param>
+/// <param name="DelaySeconds"></param>
+/// <param name="Reason"></param>
 public sealed record ReconnectNotice(int Attempt, int Maximum, double DelaySeconds, string Reason);

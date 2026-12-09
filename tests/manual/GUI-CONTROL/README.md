@@ -22,7 +22,7 @@ cd /c/amr-control-system-demo
 dotnet run --project src/Amr.Simulator --no-build -- --config config/simulator.single.json --command-mode --mqtt --host 127.0.0.1 --port 1884 --telemetry-ms 200 --heartbeat-ms 1000
 ```
 
-GUI에서 실제 위치와 생존 신호가 수신되면 AMR을 선택하고 **같은 AMR 별도 실행창 열기**를 누른다. **시작**은 현재 위치에서 목적지로 새 MOVE를 보낸다. **Stop**은 별도의 STOP을 보내 정지를 확인한다. Stop 뒤 다시 시작하면 멈춘 좌표에서 새 요청 ID로 이동한다. 별도 창을 닫아도 이동은 계속된다.
+WPF 대시보드에서 AMR을 선택해 실제 위치와 생존 신호를 확인하고 **상세 관제 열기**를 누른다. 상세 관제 창에서 선택된 AMR을 확인하고 **같은 앱의 별도 실행창 열기**를 누른다. **시작**은 현재 위치에서 목적지로 새 MOVE를 보낸다. **Stop**은 별도의 STOP을 보내 정지를 확인한다. Stop 뒤 다시 시작하면 멈춘 좌표에서 새 요청 ID로 이동한다. 별도 창을 닫아도 이동은 계속된다.
 
 - 초기 좌표·속도: `config/simulator.single.json`의 `initialPosition`·`speedMps`를 변경한 뒤 AMR을 다시 실행한다. GUI는 좌표를 순간 이동시키지 않는다.
 - 목적지: 위 GUI 옵션은 설정 파일의 마지막 경유점을 목적지로 읽는다. 별도 창의 **목적지 설정**으로 변경할 수도 있다. 명령 모드는 현재 위치부터 목적지까지 직선으로 이동한다. 기존 자동 경유점 실행과 구분한다.

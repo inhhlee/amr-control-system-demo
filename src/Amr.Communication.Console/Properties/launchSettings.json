@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Amr.Communication.Console": {
+      "commandName": "Project",
+      "commandLineArgs": "--trial --amr-id AMR_001 --console-detail --show-payload"
+    }
+  }
+}

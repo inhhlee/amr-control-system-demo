@@ -167,7 +167,7 @@ public sealed class MessageSubscription : IDisposable
         }
         return Task.CompletedTask;
     }
-
+    
     private (object? Model, ValidationError? Error) Validate(string kind, string topic,
         ReadOnlySequence<byte> payload, DateTimeOffset receivedAt)
     {

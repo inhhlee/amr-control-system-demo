@@ -68,6 +68,7 @@ flowchart LR
 | 하려는 일 | 확인 위치 |
 | --- | --- |
 | 빌드·전체 실행 준비 | [BUILDING.md](BUILDING.md) · [솔루션 구성](AmrControlSystem.slnx) |
+| Mock으로 관제 화면 열기 | [WPF 대시보드 실행](BUILDING.md#dashboard-quickstart) → **상세 관제 열기**에서 지도·알람·이력·AMR 제어 |
 | trial에서 통신·명령 시험, Seq에서 상세 로그 검색 | [콘솔 실행·시험 안내](tests/manual/COM06/README.md) |
 | Seq 새 설치, 기존 컨테이너 재사용, 환경변수·데이터 관리 | [Docker·Seq 구성 안내](docker/README.md) · [환경변수 예시](.env.example) |
 | 가상 AMR과 실제 MQTT 관제 GUI 함께 실행 | [GUI·AMR 실행 순서](tests/manual/GUI-CONTROL/README.md) |

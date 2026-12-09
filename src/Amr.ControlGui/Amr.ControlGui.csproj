@@ -2,11 +2,14 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
     <ProjectReference Include="../Amr.Core/Amr.Core.csproj" />
     <ProjectReference Include="../Amr.Infrastructure/Amr.Infrastructure.csproj" />
     <ProjectReference Include="../Amr.Simulator/Amr.Simulator.csproj" />

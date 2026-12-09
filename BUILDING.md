@@ -4,7 +4,7 @@
 
 ## 준비
 
-최신 관제 화면에서 실제 위치·상태·이동·정지·재접속을 보려면 [GUI·독립 AMR 실행 안내](tests/manual/GUI-CONTROL/README.md)를 따른다. GUI는 `--mqtt` 또는 Visual Studio의 `MQTT Live` 프로필, 독립 Simulator는 `--command-mode --mqtt`로 각각 실행한다. 인자 없는 GUI는 기존 Mock 화면이다.
+최신 관제 화면에서 실제 위치·상태·이동·정지·재접속을 보려면 [GUI·독립 AMR 실행 안내](tests/manual/GUI-CONTROL/README.md)를 따른다. GUI는 `--mqtt` 또는 Visual Studio의 `MQTT Live` 프로필, 독립 Simulator는 `--command-mode --mqtt`로 각각 실행한다. 인자 없이 GUI를 실행하면 WPF 대시보드에 Mock 장비가 표시된다.
 
 과제1의 접속·송수신·단절·자동 재접속을 직접 시험하려면 [통합 콘솔 실행 안내](tests/manual/COM06/README.md)를 따른다. 새 `--trial` 모드의 기본 재시도는 5초 간격·추가5회이며 실행 옵션으로 바꾼다. 기존 `--monitor-amr` 실행은 자동 재접속 모드로 바뀌지 않는다.
 
@@ -119,15 +119,20 @@ pwsh -NoProfile -File tests/manual/AMR01/Stop-MqttMap.ps1 -RunId gui-host-new
 
 [후속 Heartbeat 구현·자동시험·실제 MQTT/GUI 검증과 재현 순서](evidence/COM-02/20261027-heartbeat-one-01/README.md). 시험용 신호 차단은 `tests/manual/COM02-A/HeartbeatProbe`에서만 제공한다. 일반 GUI/호스트에 장애 주입 버튼은 추가하지 않았다.
 
-## Windows Forms Mock 대시보드·지도
+<a id="windows-forms-mock-대시보드지도"></a>
+<a id="dashboard-quickstart"></a>
 
-2026-10-30 Figma 피드백을 반영한 기본 실행본이다. Windows와 .NET 10 SDK에서 실행하며 Broker·실제 AMR·DB는 필요하지 않다. 저장소 루트에서 PowerShell 또는 Git Bash로 실행한다.
+## WPF Mock 대시보드와 상세 관제
+
+Windows와 .NET 10 SDK가 설치된 환경에서 저장소 루트를 열고 다음 명령을 실행한다. 기본 Mock 모드는 장비 예시 데이터를 제공한다.
 
 ```text
 dotnet run --project src/Amr.ControlGui/Amr.ControlGui.csproj
 ```
 
 Git Bash에서는 Windows 경로의 역슬래시가 사라질 수 있으므로 위 상대 경로나 `C:/amr-control-system-demo/src/Amr.ControlGui/Amr.ControlGui.csproj`를 사용한다.
+
+첫 화면인 **AMR 관제 대시보드**에서 장비를 선택해 좌표·속도·운행 상태를 확인한다. **상세 관제 열기**를 누르면 같은 장비를 선택한 상태로 지도·시뮬레이션·알람·이력 기능을 사용할 수 있다. `--mqtt`도 이 대시보드에서 시작하며 `--grid-url`은 격자 관제 화면을 바로 연다. [AMR-02를 선택한 실행 화면](evidence/GUI/20261205-wpf-dashboard/dashboard.png)
 
 1. **대시보드**: `전체(등록)`은 끊김을 포함한 등록 장비 수다. 기본 예시 5대·연결 4대·끊김 1대이며 수치는 공급자에서 계산한다. `발생 중인 알람`은 오류와 경고를 합산한다. 통신 카드의 Mock 표시는 실제 MQTT 연결 성공을 뜻하지 않는다.
 2. **지도**: Marker 또는 하단 `장비 목록` 탭에서 AMR을 선택한다. 선택 대상의 출발지·목적지 좌표와 목적지에 할당된 AMR을 표시한다. 경로 선은 표시하지 않는다. `− / + / 전체 보기`로 50~300% 배율과 전체 맞춤을 사용할 수 있다. 지도에 포커스 후 좌우/Home/End로도 대상을 선택한다.
@@ -142,7 +147,7 @@ Git Bash에서는 Windows 경로의 역슬래시가 사라질 수 있으므로 �
 
 - 조회와 변경 통지는 `IAmrDataProvider`, 시작/Stop 접수는 `ICommandDispatcher`를 사용한다. `MockAmrDataProvider`가 상태·요청·이력을 같은 잠금에서 갱신하며 GUI가 MQTT Topic/ACK를 생성하지 않는다.
 - `AmrSnapshot.Journey`, 알람의 Severity/IsActive/Note, 변경 스냅샷의 History는 선택적 확장이다. 기존 생성자·실제 격자 공급자는 그대로 동작한다.
-- GUI의 Mock 어댑터는 기존 `Amr.Simulator`의 이동 계산을 참조한다. MainForm의 100ms UI 타이머가 단조 경과 시간을 전달하며, 종료 때 타이머와 별도 창·구독을 정리한다. 공급자 소유자는 Program이다.
+- GUI의 Mock 어댑터는 기존 `Amr.Simulator`의 이동 계산을 참조한다. `Program`이 공급자와 100ms 이동 타이머를 관리하므로 상세 관제 창을 닫은 뒤에도 대시보드는 같은 공급자의 상태를 표시한다.
 - 구독 버퍼64·요청128은 Mock 개발 설정이다. 한도에서 새 시작은 거부하되 이미 이동 중인 AMR의 Stop은 허용한다. Stop 후 재시작이 없어 등록 장비 수만큼만 추가 정지 요청이 생긴다. 초기 스냅샷/등록 경계·Revision·버퍼 초과 재동기화 계약을 유지한다.
 - 기존 2대·수동 MOVE 결과 대역은 `feedbackDemo: false` 기본 생성자와 기존 시험에서 보존한다. 실제 앱 시작 지점은 `feedbackDemo: true`로 명시한다.
 - 최소 관제 창1000×800, 별도 창760×620. 초기 표시 때 사용 모니터의 작업 영역에 맞춘다. [실제 변경·시험·한계](evidence/GUI/20261030-figma-feedback-01/README.md).
@@ -153,7 +158,7 @@ dotnet test tests/Amr.ControlGui.Tests/Amr.ControlGui.Tests.csproj
 
 ### 이번 화면의 코드 위치와 읽는 순서
 
-기본 화면은 `MainForm.Designer.cs`에서 만들고, Figma 피드백용 구성은 `MainForm.Feedback.cs`에서 연결한다. `partial` 파일은 서로 다른 창이 아니라 같은 MainForm 클래스를 나누어 작성한 파일이다.
+첫 화면은 [DashboardWindow.xaml](src/Amr.ControlGui/Views/Wpf/DashboardWindow.xaml)이고, [DashboardViewModel.cs](src/Amr.ControlGui/ViewModels/DashboardViewModel.cs)가 장비 목록과 선택 상태를 제공한다. 상세 관제 창은 `MainForm.Designer.cs`에서 만들고, `MainForm.Feedback.cs`에서 지도·알람·이력 화면을 연결한다.
 
 | 확인할 기능 | 코드와 주요 메서드 | 담당 역할 |
 | --- | --- | --- |

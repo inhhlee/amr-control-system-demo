@@ -185,6 +185,10 @@ public sealed class ControlCommunicationSession : IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// 신호가 5초이상 끊기면 무응답을 한번 알린다.
+    /// </summary>
+    /// <returns></returns>
     private async Task MonitorAsync()
     {
         try

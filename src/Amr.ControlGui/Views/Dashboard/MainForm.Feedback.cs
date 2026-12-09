@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics;
 using Amr.Core;
 
 namespace Amr.ControlGui;
@@ -17,7 +16,6 @@ public partial class MainForm
     private ImmutableArray<HistoryEntry> _historyEntries = [];
     private readonly Dictionary<string, SimulationForm> _simulationWindows = new(StringComparer.Ordinal);
     private System.Windows.Forms.Timer? _simulationTimer;
-    private long _lastTick;
 
     // 최신 대시보드 배치를 공유한다. 실제 모드에는 Mock 실행창/타이머를 만들지 않는다.
     private void ConfigureFeedbackView(bool actual = false)
@@ -98,19 +96,7 @@ public partial class MainForm
         commandBody.Controls.Add(launch);
 
         ConfigureHistory();
-        if (actual) { ConfigureMqttPanel(); return; }
-        _lastTick = Stopwatch.GetTimestamp();
-        _simulationTimer = new System.Windows.Forms.Timer(components!) { Interval = 100 };
-        _simulationTimer.Tick += (_, _) =>
-        {
-            // 100ms마다 호출돼도 실제 경과 시간은 달라질 수 있어 Stopwatch로 측정한다.
-            // 폼은 경과 시간만 전달하고, 좌표 변경은 공급자의 AdvanceSimulations에서 수행한다.
-            long now = Stopwatch.GetTimestamp();
-            double seconds = Stopwatch.GetElapsedTime(_lastTick, now).TotalSeconds;
-            _lastTick = now;
-            if (!_closing) ((MockAmrDataProvider)_provider!).AdvanceSimulations(seconds);
-        };
-        _simulationTimer.Start();
+        if (actual) ConfigureMqttPanel();
     }
 
     private void ConfigureHistory()

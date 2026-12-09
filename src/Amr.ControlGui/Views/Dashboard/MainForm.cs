@@ -13,6 +13,7 @@ public partial class MainForm : Form
     private readonly CancellationTokenSource _lifetime = new();
     private readonly HashSet<Task> _actions = [];
     private readonly Dictionary<string, AmrSnapshot> _devices = new(StringComparer.Ordinal);
+    private string? _initialDeviceId;
     private ImmutableArray<CommandSnapshot> _commands = [];
     private ImmutableArray<AlarmSnapshot> _alarms = [];
     private DataConnectionSnapshot? _dataConnection;
@@ -30,7 +31,12 @@ public partial class MainForm : Form
 
     public MainForm(IAmrDataProvider provider, ICommandDispatcher? dispatcher,
         Func<string, CancellationToken, Task>? advanceScenario = null,
-        Func<string, string, bool, CancellationToken, Task>? completeScenario = null) : this()
+        Func<string, string, bool, CancellationToken, Task>? completeScenario = null)
+        : this(provider, dispatcher, advanceScenario, completeScenario, ownsSimulationClock: true) { }
+
+    internal MainForm(IAmrDataProvider provider, ICommandDispatcher? dispatcher,
+        Func<string, CancellationToken, Task>? advanceScenario,
+        Func<string, string, bool, CancellationToken, Task>? completeScenario, bool ownsSimulationClock) : this()
     {
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _dispatcher = dispatcher;
@@ -39,7 +45,15 @@ public partial class MainForm : Form
         modeLabel.Text = provider.Mode == ProviderMode.Mock ? "MOCK · 시험 데이터" : "ACTUAL · 실제 공급자";
         advanceButton.Visible = completeSuccessButton.Visible = completeFailureButton.Visible = provider.Mode == ProviderMode.Mock;
         if (provider is GridMapDataProvider) ConfigureGridMode();
-        else if (provider is MockAmrDataProvider { FeedbackDemo: true }) ConfigureFeedbackView();
+        else if (provider is MockAmrDataProvider { FeedbackDemo: true } mock)
+        {
+            ConfigureFeedbackView();
+            if (ownsSimulationClock)
+            {
+                _simulationTimer = MockSimulationClock.Start(mock);
+                components!.Add(_simulationTimer);
+            }
+        }
         else if (provider.Mode == ProviderMode.Actual) ConfigureFeedbackView(actual: true);
     }
 
@@ -85,7 +99,7 @@ public partial class MainForm : Form
         if (_closing || change.Revision < _lastRevision) return;
         _lastRevision = change.Revision;
         _dataConnection = change.Connection;
-        string? selected = SelectedAmrId;
+        string? selected = SelectedAmrId ?? _initialDeviceId;
         _devices.Clear();
         foreach (var device in change.Devices) _devices.Add(device.AmrId, device);
         _commands = change.Commands;
@@ -116,6 +130,12 @@ public partial class MainForm : Form
     private string? SelectedAmrId => deviceGrid.SelectedRows.Count == 0 ? null : deviceGrid.SelectedRows[0].Cells[0].Value as string;
     internal string SelectedDetails => detailsLabel.Text;
     internal string? SelectedDeviceId => SelectedAmrId;
+
+    internal void ShowForDevice(IWin32Window owner, string? id)
+    {
+        _initialDeviceId = id;
+        ShowDialog(owner);
+    }
 
     private async void DeviceSelectionChanged(object? sender, EventArgs e)
     {
